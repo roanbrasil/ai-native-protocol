@@ -52,12 +52,16 @@ class Session:
         return decode(self.code, channel, header + body, self.compression)
 
 
-async def negotiate(reader, writer, code, compression=False):
-    """Both ends send hello first. Caller owns stream authentication and timeout."""
+async def negotiate(reader, writer, code, compression=False, *, responder=False):
+    """Only the server may use responder=True. Caller owns authentication and timeout."""
     local = hello(code, compression)
     data = json.dumps(local).encode()
-    writer.write(struct.pack(">I", len(data)) + data)
-    await writer.drain()
+    async def send_hello():
+        writer.write(struct.pack(">I", len(data)) + data)
+        await writer.drain()
+
+    if not responder:
+        await send_hello()
     size, = struct.unpack(">I", await reader.readexactly(4))
     if not 0 < size <= 65536:
         raise ValueError("hello size")
@@ -67,6 +71,10 @@ async def negotiate(reader, writer, code, compression=False):
             or any(remote[k] != v for k, v in local.items() if k not in ("max_bytes", "zlib"))
             or not 0 < remote["max_bytes"] <= 65520):
         raise ValueError("incompatible hello")
+    # A discovery client can close immediately after receiving our hello.
+    # Read and validate its entire request before allowing that close.
+    if responder:
+        await send_hello()
     return Session(reader, writer, code, min(local["max_bytes"], remote["max_bytes"]),
                    compression and remote["zlib"])
 

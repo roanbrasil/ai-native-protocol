@@ -11,7 +11,7 @@ DATA = Path(__file__).with_name("live.json").read_bytes()
 
 async def serve(reader, writer):
     try:
-        session = await asyncio.wait_for(negotiate(reader, writer, 2, True), 5)
+        session = await asyncio.wait_for(negotiate(reader, writer, 2, True, responder=True), 5)
         await asyncio.wait_for(session.send(42, DATA), 5)
     finally:
         writer.close()

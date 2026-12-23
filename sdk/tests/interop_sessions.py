@@ -25,7 +25,7 @@ async def main():
             results = asyncio.Queue()
             async def handle(reader, writer):
                 try:
-                    session = await negotiate(reader, writer, code, True)
+                    session = await negotiate(reader, writer, code, True, responder=True)
                     if not session.compression:
                         results.put_nowait("discovery")
                         return
