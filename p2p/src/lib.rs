@@ -14,6 +14,8 @@ pub use libp2p_stream::{Control, IncomingStreams};
 use std::{error::Error, time::Duration};
 
 pub const CAPABILITIES: StreamProtocol = StreamProtocol::new("/ai-native/capabilities/0.1");
+pub const LIVE_RUNS: StreamProtocol = StreamProtocol::new("/ai-native/live/0.1");
+pub const SERVICE_OFFERS: StreamProtocol = StreamProtocol::new("/ai-native/offer/0.1");
 pub const DECISIONS: StreamProtocol = StreamProtocol::new("/ai-native/decision/0.1");
 
 #[derive(Default, Clone, Copy)]

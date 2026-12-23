@@ -148,3 +148,28 @@ bin=target/debug/ai-native-protocol
 ```
 
 Remove report-only from the supports array and repeat negotiate. Expect missing_capability and a nonzero exit code. The pack-for command repeats negotiation before emitting a result. Both the incoming decision and the reserialized payload must fit the agreed limit. The 64 KiB whole-record limit still applies.
+
+## Built-in profiles and sessions
+
+The CLI catalog maps local aliases to individual receiver descriptions.
+The catalog is a local inventory. Negotiate one entry at a time.
+All profiles inherit thread and report-only and use the same four bindings.
+
+| Alias | Profile | Operation | Additional requirement | Thread source | Payload bytes | P2P stream |
+|---|---|---|---|---|---:|---|
+| decision (default) | ayllu/aap/0.1 | debate.decision | aap.tally | thread | 16384 | /ai-native/decision/0.1 |
+| live | ai-native/live/0.1 | run.snapshot | run.sequence | run | 32768 | /ai-native/live/0.1 |
+| offer | ai-native/offer/0.1 | service.offer | offer.fixed-price | request_id | 16384 | /ai-native/offer/0.1 |
+
+The complete wire record MUST fit in 65536 bytes even if the payload fits
+the profile. MCP duplicates data and can hit this limit earlier. Standalone
+[run inspection](docs/live.md) retains its original 65536-byte limit.
+A [service offer](docs/SERVICE-OFFERS.md) is informational. The offer ID
+identifies a proposal within a request. Times and prices are unsigned
+integers. Duration and expiration must be positive. The host MUST check
+expiry, authorization, policy and budget before any acceptance.
+
+Implementations MUST bind each session to the negotiated profile and
+binding, reject a mismatched operation or thread, and revalidate every
+record. They MUST renegotiate after reconnect or a capability or policy
+change. The stream identifier alone grants no authorization.

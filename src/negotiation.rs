@@ -51,21 +51,29 @@ pub struct Round {
     state: State,
     events: Vec<Event>,
 }
+impl Offer {
+    pub(crate) fn validate(&self) -> Result<()> {
+        if [&self.id, &self.request_id, &self.agent, &self.capability]
+            .iter()
+            .any(|v| {
+                v.is_empty() || v.len() > 256 || v.trim() != **v || v.chars().any(char::is_control)
+            })
+            || self.duration_ms == 0
+            || self.expires_at == 0
+        {
+            return Err("invalid_offer");
+        }
+        Ok(())
+    }
+}
 impl Round {
     pub fn new(offer: Offer, buyer: String, budget: u64) -> Result<Self> {
-        if [
-            &offer.id,
-            &offer.request_id,
-            &offer.agent,
-            &offer.capability,
-            &buyer,
-        ]
-        .iter()
-        .any(|v| {
-            v.is_empty() || v.len() > 256 || v.trim() != **v || v.chars().any(char::is_control)
-        }) || buyer == offer.agent
-            || offer.duration_ms == 0
-            || offer.expires_at == 0
+        offer.validate()?;
+        if buyer.is_empty()
+            || buyer.len() > 256
+            || buyer.trim() != buyer
+            || buyer.chars().any(char::is_control)
+            || buyer == offer.agent
         {
             return Err("invalid_offer");
         }
