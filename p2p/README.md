@@ -186,3 +186,13 @@ The instance caps active permits at 512 control, 1024 token and 256 bulk reserva
 - lock_wait_nanoseconds_total and max_lock_wait_nanoseconds measure elapsed time to acquire the reservation mutex. The API rejects immediately on exhaustion. It has no pending application queue.
 
 For example, `sum by (lane) (rate(anp_admission_byte_limited_total[5m]))` estimates byte-budget rejections per second. Compare against accepted_total before adjusting reservations. A high peer_limited_total can be caused by one busy peer, even with unused global capacity.
+
+### Select the exchange profile
+
+For the loopback exchange example use `exchange --profile live receive quic`
+and `exchange --profile live send MULTIADDR < examples/live.json` in separate
+terminals from the repository root. Substitute offer and examples/offer.json
+to carry a service proposal. Both sides must choose the same profile.
+Omitting the flag keeps the existing decision stream. The example pins
+the peer and validates the payload before replying. Run
+`bash tools/conformance.sh p2p` to exercise all six profile/transport pairs.

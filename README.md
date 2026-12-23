@@ -2,9 +2,13 @@
 
 # AI Native Protocol
 
-Carry an agent decision across tool results, agent messages and event streams without losing the votes behind it. The Rust CLI validates both sides of each conversion.
+Carry decisions, live agent runs and service offers across tool results, agent messages and event streams. The Rust CLI validates both sides of each conversion.
 
 [AI Native Protocol specification](SPEC.md) · [Research and related protocols](docs/RESEARCH.md) · [Example profile](aap.json)
+
+## Start with the common interface
+
+Run `cargo run --locked -- catalog` to list installed profiles. Use [the unified interface](docs/unified.md) to exchange an AIDE snapshot, stream offers through one process and benchmark session reuse.
 
 ## Try a split vote
 
@@ -24,7 +28,7 @@ The CLI works locally. It supports an MCP tool result, an A2A data part, a Kafka
 
 ## Optional peer transport
 
-The [experimental Rust P2P library](p2p/README.md) carries decisions over multiplexed QUIC or TCP with Noise and Yamux. It has a separate Cargo manifest and leaves the CLI dependency set unchanged.
+The [experimental Rust P2P library](p2p/README.md) carries all three profiles over multiplexed QUIC or TCP with Noise and Yamux. It has a separate Cargo manifest and leaves the CLI dependency set unchanged.
 
 ### Run two local peers
 

@@ -1,5 +1,7 @@
 //! Single-use loopback exchange. No persistent identity or delivery storage.
-use ai_native_p2p::{build, read_frame, write_frame, Options, CAPABILITIES, DECISIONS};
+use ai_native_p2p::{
+    build, read_frame, write_frame, Options, CAPABILITIES, DECISIONS, LIVE_RUNS, SERVICE_OFFERS,
+};
 use ai_native_protocol::Profile;
 use futures::StreamExt;
 use libp2p::{identity::Keypair, multiaddr::Protocol, swarm::SwarmEvent, Multiaddr};
@@ -19,15 +21,25 @@ async fn main() -> Result<()> {
 }
 async fn run() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let [command, param] = args.as_slice() else {
+    let (name, args) = match args.as_slice() {
+        [flag, name, rest @ ..] if flag == "--profile" => (name.as_str(), rest),
+        rest => ("decision", rest),
+    };
+    let [command, param] = args else {
         return Err("usage: exchange receive quic|tcp OR exchange send MULTIADDR".into());
     };
-    let profile = Profile::aap()?;
+    let profile = Profile::named(name)?;
+    let protocol = match name {
+        "decision" => DECISIONS,
+        "live" => LIVE_RUNS,
+        "offer" => SERVICE_OFFERS,
+        _ => return Err("unknown profile".into()),
+    };
     let mut swarm = build(Keypair::generate_ed25519(), Options::default())?;
     let mut control = swarm.behaviour().channels.new_control();
     if command == "receive" {
         let mut capabilities = control.accept(CAPABILITIES)?;
-        let mut decisions = control.accept(DECISIONS)?;
+        let mut records = control.accept(protocol)?;
         let addr = match param.as_str() {
             "tcp" => "/ip4/127.0.0.1/tcp/0",
             "quic" => "/ip4/127.0.0.1/udp/0/quic-v1",
@@ -44,7 +56,7 @@ async fn run() -> Result<()> {
             let (peer, mut offer) = capabilities.next().await.ok_or("capabilities closed")?;
             let doc = profile.describe().to_string();
             write_frame(&mut offer, doc.as_bytes()).await?;
-            let (sender, mut stream) = decisions.next().await.ok_or("decisions closed")?;
+            let (sender, mut stream) = records.next().await.ok_or("records closed")?;
             if peer != sender {
                 return Err("peer mismatch".into());
             }
@@ -103,14 +115,14 @@ async fn run() -> Result<()> {
     let send = async {
         let mut offer = control.open_stream(peer, CAPABILITIES).await?;
         let doc = String::from_utf8(read_frame(&mut offer).await?)?;
-        let selected = profile.select_peer(&doc)?;
-        let binding = selected["binding"].as_str().ok_or("missing binding")?;
-        let wire = profile.pack_for(&doc, &payload)?;
-        let mut stream = control.open_stream(peer, DECISIONS).await?;
+        let session = profile.session(&doc)?;
+        let binding = session.binding();
+        let wire = session.pack(&payload)?;
+        let mut stream = control.open_stream(peer, protocol).await?;
         write_frame(&mut stream, binding.as_bytes()).await?;
         write_frame(&mut stream, wire.as_bytes()).await?;
         if read_frame(&mut stream).await? != b"validated" {
-            return Err("decision not validated".into());
+            return Err("record not validated".into());
         }
         write_frame(&mut stream, b"done").await?;
         eprintln!("validated by {peer} using {binding}");

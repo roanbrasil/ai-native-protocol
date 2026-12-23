@@ -1,6 +1,9 @@
 //! Local compatibility checks and reversible application-level mappings.
 mod decision;
 mod discovery;
+mod profiles;
+pub use discovery::Session;
+pub use profiles::PROFILES;
 pub mod live;
 use serde::Deserialize;
 use serde_json::{json, value::RawValue, Value};
@@ -106,7 +109,10 @@ impl Profile {
 
     pub fn pack(&self, offers: &[&str], payload: &str) -> Result<String> {
         let binding = self.negotiate(offers, &self.required())?;
-        if payload.len() > self.manifest.max_bytes {
+        self.encode(binding, payload, self.manifest.max_bytes)
+    }
+    fn encode(&self, binding: &str, payload: &str, limit: usize) -> Result<String> {
+        if payload.len() > limit {
             return Err("payload_too_large");
         }
         let thread = self.check(payload)?;
@@ -118,12 +124,17 @@ impl Profile {
             "a2a@1.0"=>json!({"data":envelope}),
             _=>envelope,
         }.to_string();
-        self.unpack(binding, &wire)?;
+        if self.decode(binding, &wire)?.len() > limit {
+            return Err("payload_too_large");
+        }
         Ok(wire)
     }
 
     pub fn unpack(&self, binding: &str, wire: &str) -> Result<String> {
         self.negotiate(&[binding], &self.required())?;
+        self.decode(binding, wire).map(str::to_owned)
+    }
+    fn decode<'a>(&self, binding: &str, wire: &'a str) -> Result<&'a str> {
         if wire.len() > LIMIT {
             return Err("record_too_large");
         }
@@ -152,7 +163,7 @@ impl Profile {
         if self.check(e.data.get())? != e.thread {
             return Err("thread_mismatch");
         }
-        Ok(e.data.get().to_owned())
+        Ok(e.data.get())
     }
 }
 

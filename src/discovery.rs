@@ -55,15 +55,41 @@ impl Profile {
     }
 
     pub fn pack_for(&self, document: &str, payload: &str) -> Result<String> {
+        self.session(document)?.pack(payload)
+    }
+    /// Negotiate once per authenticated peer and capability revision.
+    pub fn session(&self, document: &str) -> Result<Session<'_>> {
         let (binding, limit) = self.peer(document)?;
-        if payload.len() > limit {
+        Ok(Session {
+            profile: self,
+            binding,
+            limit,
+        })
+    }
+}
+
+/// Discard on reconnect, peer changes or policy/capability updates.
+pub struct Session<'a> {
+    profile: &'a Profile,
+    binding: String,
+    limit: usize,
+}
+impl Session<'_> {
+    pub fn binding(&self) -> &str {
+        &self.binding
+    }
+    pub fn max_bytes(&self) -> usize {
+        self.limit
+    }
+    pub fn pack(&self, payload: &str) -> Result<String> {
+        self.profile.encode(&self.binding, payload, self.limit)
+    }
+    pub fn unpack<'a>(&self, wire: &'a str) -> Result<&'a str> {
+        let payload = self.profile.decode(&self.binding, wire)?;
+        if payload.len() > self.limit {
             return Err("payload_too_large");
         }
-        let wire = self.pack(&[&binding], payload)?;
-        if self.unpack(&binding, &wire)?.len() > limit {
-            return Err("payload_too_large");
-        }
-        Ok(wire)
+        Ok(payload)
     }
 }
 

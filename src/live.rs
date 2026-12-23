@@ -25,6 +25,15 @@ fn identifier(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
 }
 pub fn inspect(input: &str) -> Result<Value> {
+    let (r, step, state, ms) = validate(input)?;
+    Ok(
+        json!({"run":r.run,"agent":r.agents[step],"step":step,"state":state,"seq":r.events.len(),"ms":ms}),
+    )
+}
+pub(crate) fn thread(input: &str) -> Result<String> {
+    Ok(validate(input)?.0.run)
+}
+fn validate(input: &str) -> Result<(Run, usize, &'static str, u64)> {
     if input.len() > LIMIT {
         return Err("record_too_large");
     }
@@ -70,9 +79,7 @@ pub fn inspect(input: &str) -> Result<Value> {
             return Err("invalid_step");
         }
     }
-    Ok(
-        json!({"run":r.run,"agent":r.agents[step],"step":step,"state":state,"seq":r.events.len(),"ms":ms}),
-    )
+    Ok((r, step, state, ms))
 }
 
 #[test]
