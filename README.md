@@ -69,7 +69,7 @@ For [negotiation vectors](examples/negotiation.json), overlay each patch on a fr
 
 For local AMD64 and ARM64 images of the stateless CLI and Kubernetes Job examples, see the [operator guide](deploy/README.md).
 
-[Run the Rust–Go interoperability check and concurrent stream benchmark](interop/README.md).
+[Run the Rust–Go interoperability check and concurrent model output and file benchmark](interop/README.md).
 
 [Run the asynchronous service offer example](docs/SERVICE-OFFERS.md) to replay a fixed-price acceptance and cancellation.
 
