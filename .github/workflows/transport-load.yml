@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/transport-load.yml'
       - 'interop/**'
+      - 'src/binary.rs'
+      - 'p2p/src/binary.rs'
+      - 'p2p/examples/multiplex.rs'
       - 'tools/native-load.sh'
       - 'p2p/examples/interop.rs'
 permissions:
@@ -33,3 +36,7 @@ jobs:
           cargo build --release --locked --manifest-path p2p/Cargo.toml --example interop
       - name: Compare direct and impaired loopback
         run: bash tools/native-load.sh "$RUNNER_TEMP/anp-peer" p2p/target/release/examples/interop
+      - name: Two million binary records across four loopback cases
+        run: |
+          set -eo pipefail
+          cargo run --locked --release --manifest-path p2p/Cargo.toml --example multiplex -- 500000 | tee -a "$GITHUB_STEP_SUMMARY"

@@ -8,6 +8,8 @@ Carry decisions, live agent runs and service offers across tool results, agent m
 
 ## Start with the common interface
 
+Try [binary framing and simultaneous streams](docs/binary.md), [Python, TypeScript, Go and Java SDKs](sdk/README.md) and [semantic capability suggestions](p2p/README.md#native-multiplexing-and-semantic-suggestions).
+
 Run `cargo run --locked -- catalog` to list installed profiles. Use [the unified interface](docs/unified.md) to exchange an AIDE snapshot, stream offers through one process and benchmark session reuse.
 
 ## Try a split vote

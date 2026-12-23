@@ -4,3 +4,4 @@ __pycache__/
 /p2p/target/
 /evidence/target/
 /browser/target/
+/sdk/typescript/node_modules/
