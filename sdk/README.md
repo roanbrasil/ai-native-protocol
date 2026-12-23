@@ -1,5 +1,7 @@
 # Binary framing SDKs
 
+See the [Python session tutorial](../docs/sessions.md) for TLS, discovery and reconnection.
+
 Use these source libraries to exchange version 1 frames. They are independent
 of the Rust runtime. The public API takes the profile code, expected channel,
 bytes and a boolean for negotiated zlib. Use 1 for a decision, 2 for a run and
