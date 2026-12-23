@@ -167,3 +167,9 @@ The swarm limits established connections to 128 overall and two per peer, with 3
 | Bulk | 2 | 16 MiB |
 
 Separate reservations preserve control capacity under bulk pressure. They do not guarantee FIFO service within a lane or bound transport internals, decoded object memory or host code bypassing admission. Each wire frame remains capped at 64 KiB.
+
+## Ranking authorized providers
+
+Use capability_key for exact discovery. Resolve localized intent through a host-reviewed Ontology alias map. After live validation and authorization, pass only compatible candidates to Ontology::rank. Each must match the ontology revision, operation, region, cost ceiling in millionths of the same currency and latency ceiling in milliseconds. Without a request vector, prefer lower cost and latency, then PeerId. With a vector, first prefer higher cosine similarity within an identical embedding space. Use immutable model, tokenizer and preprocessing revisions in the space ID. Invalid dimensions, zero norms, non-finite vectors and mismatches abstain.
+
+Run `cargo test --locked --manifest-path p2p/Cargo.toml --test ranking`. The English, French and Portuguese fixtures supply three explicit aliases, two eligible peers and two synthetic vector spaces. In the initial ranking both expected providers are returned in each language (6 of 6 expected, 6 returned, precision and recall 1.0). Unknown intents return no peers. Switching the request to v2 excludes both v1 peers until a matching offer arrives. Production hosts should populate a parallel v2 index and compare decisions before switching. These fixtures measure deterministic filter behavior only. No model or tokenizer is invoked, so inference token use inside the test is zero. Measure external embedding generation separately before estimating savings.
