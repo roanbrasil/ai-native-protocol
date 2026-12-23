@@ -19,6 +19,7 @@ fn run() -> Result<String, &'static str> {
         return Err("record_too_large");
     }
     match args.as_slice() {
+        [mode] if mode=="inspect-run"=>ai_native_protocol::live::inspect(&input).map(|s|s.to_string()),
         [mode] if mode=="negotiate"=>Ok(profile.select_peer(&input)?.to_string()),
         [mode,path] if mode=="pack-for"=>{
             let mut document=String::new();

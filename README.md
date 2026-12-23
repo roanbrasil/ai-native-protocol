@@ -76,3 +76,10 @@ For local AMD64 and ARM64 images of the stateless CLI and Kubernetes Job example
 [Connect across private networks](p2p/RELAY.md) with the optional Circuit Relay v2 client and run the isolated bridge and dual-NAT labs.
 
 [Try browser-to-Rust WebTransport over HTTP/3](browser/README.md) with Chrome and a local ephemeral certificate.
+
+### Agent Live Studio interoperability
+
+Validate a run exported by AIDE or another orchestrator with
+`cargo run --locked -- inspect-run < examples/live.json`. The optional
+[run snapshot](docs/live.md) supports progress, tool activity, approval
+checkpoints, failures and cancellation. It requires no Studio installation.
