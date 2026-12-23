@@ -2,7 +2,7 @@
 
 Use the existing v1 streams for the four non-Rust framing SDKs. Enable the
 Rust feature `compact` for v2. This feature builds vendored Zstandard and
-requires a C compiler. The package remains 0.1.0. There is no automatic
+requires a C compiler. The package remains 0.2.0. There is no automatic
 switch from an established v1 stream to v2.
 
 ## Try a local exchange

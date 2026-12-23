@@ -81,3 +81,118 @@ impl Notices {
         Some(source)
     }
 }
+
+use ai_native_protocol::Profile;
+use std::{collections::HashSet, time::Instant};
+
+/// A capability is usable only after an authorized peer answers a live probe.
+pub struct ProviderRegistry {
+    key: RecordKey,
+    profile: Profile,
+    allowed: HashSet<PeerId>,
+    notices: Notices,
+    verified: HashMap<PeerId, (Instant, String)>,
+}
+
+impl ProviderRegistry {
+    pub fn new(profile: Profile, allowed: HashSet<PeerId>) -> io::Result<Self> {
+        let doc = profile.describe();
+        let key = capability_key(
+            doc["profile"].as_str().unwrap_or_default(),
+            doc["operation"].as_str().unwrap_or_default(),
+        )
+        .ok_or(io::ErrorKind::InvalidInput)?;
+        if allowed.len() > 1024 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        Ok(Self {
+            key,
+            profile,
+            allowed,
+            notices: Notices::default(),
+            verified: HashMap::new(),
+        })
+    }
+
+    pub fn key(&self) -> &RecordKey {
+        &self.key
+    }
+
+    /// Filter results of the active get_providers query for this profile.
+    pub fn candidates(&self, key: &RecordKey, peers: &HashSet<PeerId>) -> Vec<PeerId> {
+        if key != &self.key {
+            return Vec::new();
+        }
+        let mut result: Vec<_> = self.allowed.intersection(peers).copied().collect();
+        result.sort_unstable();
+        result
+    }
+
+    /// Only pass messages from the strict signed GossipSub behaviour.
+    pub fn observe(&mut self, msg: &libp2p::gossipsub::Message, now: u64) -> Option<PeerId> {
+        if !self.allowed.contains(&msg.source?) {
+            return None;
+        }
+        let peer = self.notices.observe(msg, &self.key, now)?;
+        self.verified.remove(&peer);
+        Some(peer)
+    }
+
+    /// Poll the swarm concurrently. Cancellation or failure drops the old lease.
+    pub async fn refresh(
+        &mut self,
+        control: &mut Control,
+        peer: PeerId,
+        timeout: Duration,
+    ) -> io::Result<()> {
+        self.verified.remove(&peer);
+        if !self.allowed.contains(&peer) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let doc = live_offer(control, peer, timeout).await?;
+        self.profile
+            .session(&doc)
+            .map_err(|_| io::ErrorKind::InvalidData)?;
+        self.verified.insert(peer, (Instant::now(), doc));
+        Ok(())
+    }
+
+    pub fn session(&self, peer: &PeerId) -> Option<ai_native_protocol::Session<'_>> {
+        let (since, doc) = self.verified.get(peer)?;
+        if since.elapsed() >= Duration::from_secs(30) {
+            return None;
+        }
+        self.profile.session(doc).ok()
+    }
+
+    pub fn disconnected(&mut self, peer: &PeerId) {
+        self.verified.remove(peer);
+    }
+
+    pub fn revoke(&mut self, peer: &PeerId) {
+        self.allowed.remove(peer);
+        self.disconnected(peer);
+    }
+}
+
+#[test]
+fn registry_expires_and_filters_candidates() {
+    let peer = PeerId::random();
+    let other = PeerId::random();
+    let mut registry = ProviderRegistry::new(Profile::aap().unwrap(), [peer].into()).unwrap();
+    let peers = [peer, other].into();
+    assert_eq!(registry.candidates(registry.key(), &peers), vec![peer]);
+    assert!(registry
+        .candidates(&capability_key("other", "op").unwrap(), &peers)
+        .is_empty());
+    let doc = registry.profile.describe().to_string();
+    registry.verified.insert(
+        peer,
+        (Instant::now() - Duration::from_secs(31), doc.clone()),
+    );
+    assert!(registry.session(&peer).is_none());
+    registry.verified.insert(peer, (Instant::now(), doc));
+    assert!(registry.session(&peer).is_some());
+    registry.disconnected(&peer);
+    assert!(registry.session(&peer).is_none());
+}

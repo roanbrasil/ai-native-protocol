@@ -198,6 +198,10 @@ async fn signed_notice_and_dht_lookup() {
                 },
                 e=b.select_next_some()=>if let SwarmEvent::Behaviour(NetworkEvent::Gossip(gossipsub::Event::Message{message,..}))=e {
                     assert_eq!(message.source,Some(sender));
+                    let mut registry=ai_native_p2p::capability::ProviderRegistry::new(Profile::aap().unwrap(),[sender].into()).unwrap();
+                    assert_eq!(registry.observe(&message,100),Some(sender));
+                    assert_eq!(registry.observe(&message,100),None);
+                    assert!(registry.session(&sender).is_none());
                     let mut cache=Notices::default();
                     assert_eq!(cache.observe(&message,&k,100),Some(sender));
                     assert_eq!(cache.observe(&message,&k,100),None);
@@ -236,6 +240,8 @@ async fn discover_provider_through_a_seed() {
             node.behaviour_mut().discovery.as_mut().unwrap().add_address(seed.local_peer_id(),seed_addr.clone());
         }
         let publish=agent.behaviour_mut().discovery.as_mut().unwrap().start_providing(key.clone()).unwrap();
+        let mut registry=ai_native_p2p::capability::ProviderRegistry::new(Profile::aap().unwrap(),[provider].into()).unwrap();
+        assert_eq!(registry.key(),&key);
         let mut lookup=None;
         loop {
             tokio::select! {
@@ -243,31 +249,44 @@ async fn discover_provider_through_a_seed() {
                 event=agent.select_next_some()=>if let SwarmEvent::Behaviour(NetworkEvent::Discovery(kad::Event::OutboundQueryProgressed{id,result:kad::QueryResult::StartProviding(Ok(_)),..}))=event {
                     if id==publish {lookup=Some(client.behaviour_mut().discovery.as_mut().unwrap().get_providers(key.clone()));}
                 },
-                event=client.select_next_some()=>if let SwarmEvent::Behaviour(NetworkEvent::Discovery(kad::Event::OutboundQueryProgressed{id,result:kad::QueryResult::GetProviders(Ok(kad::GetProvidersOk::FoundProviders{providers,..})),..}))=event {
-                    if Some(id)==lookup && providers.contains(&provider) {break;}
+                event=client.select_next_some()=>if let SwarmEvent::Behaviour(NetworkEvent::Discovery(kad::Event::OutboundQueryProgressed{id,result:kad::QueryResult::GetProviders(Ok(kad::GetProvidersOk::FoundProviders{providers,key})),..}))=event {
+                    if Some(id)==lookup && registry.candidates(&key,&providers)==[provider] {break;}
                 }
             }
         }
-        use ai_native_p2p::capability::live_offer;
+
         let mut inbound=agent.behaviour().channels.new_control().accept(CAPABILITIES).unwrap();
         let mut control=client.behaviour().channels.new_control();
+        {
         let check=async{
             let reply=async{
                 let (_,mut stream)=inbound.next().await.unwrap();
                 write_frame(&mut stream,doc.to_string().as_bytes()).await.unwrap();
             };
-            let (offer,())=tokio::join!(live_offer(&mut control,provider,Duration::from_secs(5)),reply);
-            let profile=Profile::aap().unwrap();
-            let offer=offer.unwrap();
-            profile.select_peer(&offer).unwrap();
-            assert!(profile.select_peer(&offer.replace("debate.decision","other")).is_err());
+            let (offer,())=tokio::join!(registry.refresh(&mut control,provider,Duration::from_secs(5)),reply);
+            offer.unwrap();
+            assert!(registry.session(&provider).is_some());
+            let incompatible=async{
+                let (_,mut stream)=inbound.next().await.unwrap();
+                let bad=doc.to_string().replace("debate.decision","other");
+                write_frame(&mut stream,bad.as_bytes()).await.unwrap();
+            };
+            let (bad,())=tokio::join!(registry.refresh(&mut control,provider,Duration::from_secs(5)),incompatible);
+            assert_eq!(bad.unwrap_err().kind(),std::io::ErrorKind::InvalidData);
+            assert!(registry.session(&provider).is_none());
         };
         tokio::pin!(check);
         loop{tokio::select!{_=seed.select_next_some()=>{},_=client.select_next_some()=>{},_=agent.select_next_some()=>{},_= &mut check=>break}}
+        }
         agent.behaviour_mut().discovery.as_mut().unwrap().stop_providing(&key);
         let mut control=client.behaviour().channels.new_control();
-        let stale=live_offer(&mut control,provider,Duration::from_millis(100));
+        {
+        let stale=registry.refresh(&mut control,provider,Duration::from_millis(100));
         tokio::pin!(stale);
         loop{tokio::select!{_=client.select_next_some()=>{},_=agent.select_next_some()=>{},result=&mut stale=>{assert_eq!(result.unwrap_err().kind(),std::io::ErrorKind::TimedOut);break;}}}
+        }
+        assert!(registry.session(&provider).is_none());
+        registry.revoke(&provider);
+        assert_eq!(registry.refresh(&mut control,provider,Duration::from_secs(1)).await.unwrap_err().kind(),std::io::ErrorKind::PermissionDenied);
     }).await.unwrap();
 }

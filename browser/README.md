@@ -1,6 +1,6 @@
 # Browser interoperability over HTTP/3
 
-This optional 0.1.0 prototype connects a Chrome tab to a single Rust process over WebTransport. It is separate from native libp2p QUIC. It does not speak Yamux, multistream-select, GossipSub or Kademlia. The browser receives an advertised profile and selects the existing A2A decision payload binding. No agents are invoked.
+This optional 0.2.0 prototype connects a Chrome tab to a single Rust process over WebTransport. It is separate from native libp2p QUIC. It does not speak Yamux, multistream-select, GossipSub or Kademlia. The browser receives an advertised profile and selects the existing A2A decision payload binding. No agents are invoked.
 
 ## Run the test
 

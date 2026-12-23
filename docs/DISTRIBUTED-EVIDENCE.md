@@ -1,4 +1,4 @@
-# Distributed evidence decisions for 0.1.0
+# Distributed evidence decisions for 0.2.0
 
 This is a focused engineering review. It does not establish novelty. The [tutorial](../evidence/README.md) identifies the implemented subset.
 

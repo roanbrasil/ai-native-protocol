@@ -5,7 +5,7 @@ Build from a clean checkout. Install Rust stable, both MUSL targets and Docker B
 ```sh
 rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
 bash tools/images.sh
-docker run --rm -i --network none --read-only ai-native-protocol:0.1.0-amd64 pack kafka-value@1 < examples/split.json
+docker run --rm -i --network none --read-only ai-native-protocol:0.2.0-amd64 pack kafka-value@1 < examples/split.json
 ```
 
 The images contain only a non-root CLI. The build checks that describe produces identical output across architectures. A healthy run exits zero and emits one complete JSON record. There is no listening socket, persistent key, daemon readiness probe or automatic retry. Discard partial output after termination. Use finite input and enforce a deadline in the calling process.
@@ -25,4 +25,4 @@ Inspect the generated Job with kubectl logs and wait for Complete. Each example 
 
 ## Upgrade boundaries
 
-Run all four conformance configurations before changing images. Compare describe output and replay negotiation fixtures before moving callers. Roll back by digest. Version 0.1.0 alone cannot identify a build. The separate P2P library pins an alpha stream adapter. Keep it out of the CLI image. Recheck cancellation, stream rejection, identity restoration, overload and independent peer interoperability on every adapter upgrade. A long-running host must mount its own protected identity, stop admitting work before shutdown and reconcile pending receipts before announcing readiness.
+Run all four conformance configurations before changing images. Compare describe output and replay negotiation fixtures before moving callers. Roll back by digest. Version 0.2.0 alone cannot identify a build. The separate P2P library pins an alpha stream adapter. Keep it out of the CLI image. Recheck cancellation, stream rejection, identity restoration, overload and independent peer interoperability on every adapter upgrade. A long-running host must mount its own protected identity, stop admitting work before shutdown and reconcile pending receipts before announcing readiness.

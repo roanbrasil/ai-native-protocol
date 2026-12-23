@@ -224,3 +224,28 @@ at 0.4735. The example uses 0.60 minimum and 0.10 margin, two synthetic
 provider entries and one shared embedding batch. This is a functional
 example. Calibrate on labeled requests and pin immutable revisions before
 using persistent indexes. Exact alias ranking remains available offline.
+
+## Verify decentralized capability discovery
+
+Use capability::ProviderRegistry with a local Profile and up to 1024
+authorized peer IDs. The application owns the swarm and polls it while
+verification runs. The registry is in memory and scoped to one profile.
+
+1. Use registry.key() for Kademlia start_providing and get_providers.
+   Match the active query ID before passing FoundProviders to candidates.
+2. Feed messages from strict signed GossipSub on capability::TOPIC to
+   observe with Unix seconds. An authorized fresh notice invalidates the
+   old session and returns a candidate. Duplicate notices are ignored.
+3. Call refresh with a channel control, candidate ID and timeout. The
+   provider must answer CAPABILITIES with its current profile document.
+   The previous lease is removed before the probe. Incompatible replies
+   or timeouts leave the provider unavailable.
+4. Obtain session immediately before use. The lease lasts 30 seconds.
+   Drop borrowed sessions promptly. Call disconnected on transport loss
+   and revoke on policy removal. Neither discovery mechanism grants tool
+   execution permissions.
+
+Run `cargo test --locked --manifest-path p2p/Cargo.toml --test transport`
+for signed notices and the three-node seed, provider and client scenario.
+These tests use loopback. The Rust registry and the Python mTLS price
+directory have independent identities and wire contracts.

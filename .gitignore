@@ -5,3 +5,4 @@ __pycache__/
 /evidence/target/
 /browser/target/
 /sdk/typescript/node_modules/
+/sdk/java/target/
