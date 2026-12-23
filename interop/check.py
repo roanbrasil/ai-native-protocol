@@ -1,8 +1,21 @@
 """Run against local fixtures only. Supply the Go executable and Rust example."""
+import json
+from pathlib import Path
 import os
 import socket
 import subprocess
 import sys
+
+chunks = json.loads(Path(__file__).with_name("counting.json").read_text())
+if not 2 <= len(chunks) <= 256:
+    raise ValueError("invalid trace size")
+trace = bytearray()
+for chunk in chunks:
+    raw = chunk.encode("ascii")
+    if not 1 <= len(raw) <= 64:
+        raise ValueError("invalid chunk size")
+    trace.append(len(raw))
+    trace.extend(raw)
 
 with subprocess.Popen([sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as peer:
     try:
@@ -10,7 +23,7 @@ with subprocess.Popen([sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PI
         tcp = next(a for a in addresses if "/tcp/" in a)
         quic = next(a for a in addresses if "/quic-v1/" in a)
         for addr in [tcp, quic]:
-            subprocess.run([sys.argv[2], addr], timeout=130, check=True)
+            subprocess.run([sys.argv[2], addr, "--replay"], input=trace, timeout=130, check=True)
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as silent:
             silent.bind(("127.0.0.1", 0))
             blocked = f"/ip4/127.0.0.1/udp/{silent.getsockname()[1]}/quic-v1/p2p/{tcp.split('/')[-1]}"

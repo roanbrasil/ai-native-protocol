@@ -52,3 +52,26 @@ bash tools/native-load.sh /tmp/anp-peer "${CARGO_TARGET_DIR:-p2p/target}/release
 ```
 
 Each run uses a fresh loopback-only network namespace. The second run adds a nominal 1 ms per direction and 0.05% random packet loss at the loopback interface. Inspect the reported drop counters. Each stream measures 2000 requests after warmup. Packet loss varies, and 2000 samples give a noisy P99.9. Treat this as a correctness and measurement exercise. Shared runner results do not establish hardware superiority or an enterprise latency SLO.
+
+### Replay local model output alongside a file
+
+Run `bash tools/interop.sh` at the repository root. Before the optional fixed-size load,
+each transport replays the same 128 ASCII chunks from [counting.json](counting.json)
+and transfers the 592,301-byte project PNG in 4 KiB frames on a second stream.
+Both streams share one connection. Rust checks each Go echo byte for byte.
+The native load workflow repeats this check under netem on both architectures.
+
+The fixture comes from a fixed counting prompt on local Ollama with
+`qwen2.5-coder:0.5b` (128 reported generation tokens). To inspect a fresh
+capture, run `python3 interop/capture.py > /tmp/counting.json` with that model
+installed. Generation may vary. CI uses the checked-in capture and requires
+no inference server. Response chunks need not correspond one-to-one to tokens.
+Replay runs as fast as the consumer permits and excludes inference latency.
+
+Each flow has its own eight-frame queue. Queue time starts after a slot is
+reserved and ends at dequeue. RTT starts there and ends after reading the
+echo. Bytes per second count verified outbound payload over wall time per
+flow, including backpressure. Values describe this fixture with one outstanding
+echo per stream. They exclude producer wait for capacity from queue time.
+At these small sample counts P99.9 equals the maximum. Use the larger
+fixed-size run for tail comparisons. Logs contain aggregate timings and counts.
