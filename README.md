@@ -2,6 +2,8 @@
 
 # AI Native Protocol
 
+[Version 0.2.0 changes and upgrade guide](CHANGELOG.md)
+
 Carry decisions, live agent runs and service offers across tool results, agent messages and event streams. The Rust CLI validates both sides of each conversion.
 
 [AI Native Protocol specification](SPEC.md) · [Research and related protocols](docs/RESEARCH.md) · [Example profile](aap.json)
@@ -55,7 +57,7 @@ on a trusted machine. [Roadmap and acceptance criteria](docs/ROADMAP.md).
 
 ## Compatibility
 
-Read the [specification](SPEC.md) and the [decision profile](aap.json). The release version is 0.1.0. The wire identifier stays `ai-native/0.1` for compatibility.
+Read the [specification](SPEC.md) and the [decision profile](aap.json). The release version is 0.2.0. The wire identifier stays `ai-native/0.1` for compatibility.
 
 To let the receiver choose the representation, follow the [capability exchange example](SPEC.md#8-local-capability-discovery).
 

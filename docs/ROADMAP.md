@@ -1,6 +1,6 @@
 # AI Native Protocol roadmap
 
-Keep both packages at 0.1.0 and retain the ai-native/0.1 wire identifier.
+Keep both packages at 0.2.0 and retain the ai-native/0.1 wire identifier.
 The optional transport is experimental. Issue acceptance requires reproducible
 evidence, including independent implementations before interoperability claims.
 

@@ -1,7 +1,7 @@
 # Connect agents and verify sessions
 
 Run commands from the checkout. Use Python 3.10+, OpenSSL, Rust and Cargo.
-The Python client uses the standard library. The protocol package stays at 0.1.0.
+The Python client uses the standard library. The protocol package stays at 0.2.0.
 
 ## Run automatically
 
@@ -161,3 +161,23 @@ connection or replay approvals.
 
 Run `PYTHONPATH=sdk/python python3 sdk/tests/recovery.py` to simulate a
 failed handler and a restart with a fresh consumer on the same database.
+
+## Share live progress across SDKs in 0.2.0
+
+Go, Java and Node can reuse the Python SQLite checkpoint implementation.
+Install Python 3.10+ with SQLite and keep sdk/python together. Supply trusted
+absolute paths to anp_recovery.py, the database and the compiled Rust CLI.
+The helper runs locally via python3 for each check. These optional adapters
+favor compatibility over throughput. Basic TLS sessions do not require Python.
+
+| SDK | Constructor | Pending event count | Commit after successful handling |
+|---|---|---|---|
+| Go | an.Checkpoints{Helper: script, Database: db, Validator: cli, Principal: source} | c.Pending(ctx, data) | c.Acknowledge(ctx, data) |
+| Java | new AnpCheckpoints(script, db, cli, source) | c.pending(data) | c.acknowledge(data) |
+| Node | new Checkpoints(script, db, cli, source) | await c.pending(data) | await c.acknowledge(data) |
+
+Use the original complete UTF-8 snapshot bytes for both calls. If pending
+returns zero, skip the record. Otherwise handle only the last N events and
+acknowledge the same bytes. Never advance after a handler error. Stop the old
+consumer before starting a replacement with the same database and principal.
+The SDK checks pass successive event prefixes through Node, Go and Java.

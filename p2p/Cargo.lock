@@ -67,7 +67,7 @@ dependencies = [
 
 [[package]]
 name = "ai-native-evidence"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ai-native-protocol",
  "cid",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "ai-native-p2p"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ai-native-evidence",
  "ai-native-protocol",
@@ -90,7 +90,7 @@ dependencies = [
 
 [[package]]
 name = "ai-native-protocol"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "lz4_flex",

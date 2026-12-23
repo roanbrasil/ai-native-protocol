@@ -203,3 +203,37 @@ Both clients return the accepted offer ID. Never automatically accept a
 replacement quote after a timeout. Run `bash tools/sdk-check.sh` to exercise
 Node, Go and Java buyers against one Python provider and check the number
 of accepted database records after concurrent retries.
+
+## Optional counteroffers in 0.2.0
+
+Providers keep fixed prices unless a floor is configured for the capability.
+For example, change the provider initialization to
+
+```python
+provider = Provider("north", {"java.review": 100}, [os.environ["BUYER_SHA256"]],
+                    "north.db", floors={"java.review": 60})
+```
+
+An authorized buyer can ask for a lower price without accepting a job.
+A bid of 50 against 100 returns 75. Bidding 40 against 75 returns 60.
+The provider rounds the midpoint down to whole US cents and never goes
+below its floor. The floor is local policy and is not advertised. Reapply
+floors on every publish and restart. The policy allows three revisions per
+request. Only send counter requests to endpoints configured for this extension.
+
+| SDK | Ask for a revision | Explicit acceptance after approval |
+|---|---|---|
+| Python | revised = await directory.counter(offer, 50) | await directory.accept(revised, 75) |
+| Node | const revised = await directory.counter(offer, 50) | await directory.accept(revised, 75) |
+| Go | revised, err := p.Counter(ctx, offer, 50) | receipt, err := p.Accept(ctx, revised, 75) |
+| Java | var revised = p.counter(offer, 50).join() | p.accept(revised, 75).join() |
+
+The counter request carries op, request_id, capability, the current offer id
+and a nonnegative integer bid below the current price. A successful response
+is a new quote with the same request ID, capability, agent, duration and
+expiry. The old ID cannot be accepted. Retrying the same bid against the
+same parent returns the existing revision while it remains current, valid
+and unaccepted. Earlier revisions cannot overwrite later decisions.
+Changing the active floor or list price blocks acceptance of pending revisions.
+Acceptance remains subject to the buyer's budget. Never automatically accept
+or launch work when the provider replies.

@@ -113,6 +113,26 @@ public record AnpMarket(String name, String host, int port, String fingerprint,
         });
     }
 
+    public CompletableFuture<Quote> counter(Quote prior, long bid) {
+        if (!name.equals(prior.agent) || amount(bid) >= amount(prior.price))
+            throw new IllegalArgumentException("invalid counter");
+        return call(JSON.createObjectNode().put("op","counter").put("request_id",id(prior.request))
+            .put("capability",id(prior.capability)).put("id",id(prior.id)).put("bid",bid))
+            .thenApply(doc -> {
+                String next = id(doc.path("id").textValue());
+                long price = number(doc.path("usd_cents"));
+                if (doc.size()!=7 || prior.id.equals(next) || price < bid || price >= prior.price ||
+                    !name.equals(doc.path("agent").textValue()) ||
+                    !prior.request.equals(doc.path("request_id").textValue()) ||
+                    !prior.capability.equals(doc.path("capability").textValue()) ||
+                    prior.durationMs != number(doc.path("duration_ms")) ||
+                    prior.expiresAt != number(doc.path("expires_at")) ||
+                    prior.expiresAt <= Instant.now().getEpochSecond())
+                    throw new IllegalArgumentException("invalid revision");
+                return new Quote(next,name,prior.request,prior.capability,price,prior.durationMs,prior.expiresAt);
+            });
+    }
+
     public CompletableFuture<String> accept(Quote q, long budget) {
         if (!name.equals(q.agent) || amount(q.price)>amount(budget))
             return CompletableFuture.failedFuture(new IllegalArgumentException("provider or budget"));

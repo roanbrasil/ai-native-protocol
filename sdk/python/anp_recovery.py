@@ -62,3 +62,21 @@ class Checkpoints:
                 if events:
                     await handler(json.loads(record), events)
                     await asyncio.to_thread(self.acknowledge, principal, record)
+
+
+if __name__ == "__main__":
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(description="Check or commit one complete live snapshot from stdin")
+    parser.add_argument("mode", choices=["pending", "ack"])
+    parser.add_argument("database")
+    parser.add_argument("validator")
+    parser.add_argument("principal")
+    args = parser.parse_args()
+    checkpoints = Checkpoints(args.database, args.validator)
+    record = sys.stdin.buffer.read(65537)
+    if args.mode == "pending":
+        print(len(checkpoints.pending(args.principal, record)))
+    else:
+        print(checkpoints.acknowledge(args.principal, record))

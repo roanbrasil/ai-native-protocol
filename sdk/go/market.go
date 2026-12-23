@@ -146,6 +146,26 @@ func (p Provider) Quote(ctx context.Context, request, capability string, budget 
 	if e != nil {
 		return q, e
 	}
+	return p.validateQuote(obj, request, capability, budget)
+}
+
+func (p Provider) Counter(ctx context.Context, prior Quote, bid uint64) (Quote, error) {
+	if prior.Agent != p.Name || bid >= prior.Price || prior.Price > maxAmount || !marketID.MatchString(prior.ID) || !marketID.MatchString(prior.Request) || !marketID.MatchString(prior.Capability) {
+		return Quote{}, marketError
+	}
+	obj, e := p.call(ctx, map[string]any{"op": "counter", "request_id": prior.Request, "id": prior.ID, "capability": prior.Capability, "bid": bid})
+	if e != nil {
+		return Quote{}, e
+	}
+	q, e := p.validateQuote(obj, prior.Request, prior.Capability, prior.Price-1)
+	if e != nil || q.Price < bid || q.ID == prior.ID || q.Duration != prior.Duration || q.Expires != prior.Expires {
+		return Quote{}, marketError
+	}
+	return q, nil
+}
+
+func (p Provider) validateQuote(obj map[string]json.RawMessage, request, capability string, budget uint64) (Quote, error) {
+	var q Quote
 	for _, k := range []string{"id", "agent", "request_id", "capability", "usd_cents", "duration_ms", "expires_at"} {
 		if obj[k] == nil || string(obj[k]) == "null" {
 			return q, marketError

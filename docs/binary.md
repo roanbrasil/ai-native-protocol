@@ -3,7 +3,7 @@
 An optional binary envelope carries the original validated UTF-8 JSON bytes.
 This keeps the existing profile validators and removes repeated envelope
 fields from each message. Version 1 is the frame version. The package remains
-0.1.0 and the parent remains ai-native/0.1. Existing JSON bindings are unchanged.
+0.2.0 and the parent remains ai-native/0.1. Existing JSON bindings are unchanged.
 
 ## Local round trip
 

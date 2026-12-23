@@ -9,6 +9,11 @@ import javax.net.ssl.*;
 public class MarketCheck {
     static void check(boolean b) { if (!b) throw new AssertionError(); }
     public static void main(String[] args) throws Exception {
+        var cursor = new AnpCheckpoints(args[5],args[6],args[7],"source");
+        var data = Files.readAllBytes(Path.of(args[8]));
+        check(cursor.pending(data)==1);
+        check(cursor.acknowledge(data)==1);
+        check(cursor.pending(data)==0);
         var factory = CertificateFactory.getInstance("X.509");
         var store = KeyStore.getInstance(KeyStore.getDefaultType());
         store.load(null);
@@ -37,6 +42,8 @@ public class MarketCheck {
             check(AnpMarket.find(List.of(p),"java",5).join().matches().equals(List.of(new AnpMarket.Candidate("north",5))));
             var q = p.quote("java-1","java",5).join();
             check(p.accept(q,4).isCompletedExceptionally());
+            q = p.counter(q,1).join();
+            check(q.price()==3);
             var a = p.accept(q,5);
             var b = p.accept(q,5);
             check(a.join().equals(q.id()) && b.join().equals(q.id()));

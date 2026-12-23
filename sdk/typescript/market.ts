@@ -120,6 +120,20 @@ export class Directory {
     return Object.freeze(offer);
   }
 
+  async counter(prior: Offer, bid: number): Promise<Offer> {
+    const peer = this.peers.get(prior.agent);
+    if (!peer || amount(bid) >= amount(prior.usd_cents)) throw Error("invalid counter");
+    const next = await call(peer,{op:"counter",id:identifier(prior.id),
+      request_id:identifier(prior.request_id),capability:identifier(prior.capability),bid});
+    if (Object.keys(next).length !== 7 || identifier(next.id) === prior.id ||
+        amount(next.usd_cents) < bid || next.usd_cents >= prior.usd_cents ||
+        next.agent !== prior.agent || next.request_id !== prior.request_id ||
+        next.capability !== prior.capability || next.duration_ms !== prior.duration_ms ||
+        amount(next.expires_at) !== prior.expires_at || next.expires_at <= Date.now()/1000)
+      throw Error("invalid revision");
+    return Object.freeze(next);
+  }
+
   async accept(offer: Offer, budget: number): Promise<string> {
     const peer = this.peers.get(offer.agent);
     if (!peer || amount(offer.usd_cents) > amount(budget)) throw Error("invalid provider or budget");

@@ -1,4 +1,4 @@
-# AI Native Protocol 0.1.0
+# AI Native Protocol 0.2.0
 
 Experimental specification · Parent identifier `ai-native/0.1`
 
@@ -117,9 +117,9 @@ To add a child, implement a local validator returning the thread, declare its pr
 
 This is a project draft. It makes no claim of novelty, external adoption or full conformance to any third-party protocol.
 
-## 7. Implementer checklist for AI Native Protocol 0.1.0
+## 7. Implementer checklist for AI Native Protocol 0.2.0
 
-The software release is 0.1.0. The parent wire identifier remains `ai-native/0.1`. An implementation claiming support for the AAP profile MUST use the exact identifiers in [aap.json](aap.json). A new software patch does not change the wire version by itself.
+The software release is 0.2.0. The parent wire identifier remains `ai-native/0.1`. An implementation claiming support for the AAP profile MUST use the exact identifiers in [aap.json](aap.json). A new software patch does not change the wire version by itself.
 
 | Input or condition | Required behavior |
 | --- | --- |

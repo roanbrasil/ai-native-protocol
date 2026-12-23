@@ -55,20 +55,29 @@ async def _read(reader):
 
 class Provider:
     """One provider per SQLite file. Each authenticated buyer has its own request IDs."""
-    def __init__(self, name, prices, buyers, database):
+    def __init__(self, name, prices, buyers, database, *, floors=None):
         self.name = _identifier(name)
         self.buyers = frozenset(buyers)
-        self.publish(prices)
         self._lock = threading.RLock()
+        self.publish(prices, floors=floors)
         self.db = sqlite3.connect(database, timeout=.2, check_same_thread=False)
         self.db.execute("""CREATE TABLE IF NOT EXISTS quotes(
             buyer TEXT, request TEXT, quote TEXT, accepted INTEGER DEFAULT 0,
             PRIMARY KEY (buyer,request))""")
 
-    def publish(self, prices):
+        self.db.execute("""CREATE TABLE IF NOT EXISTS counter_rounds(
+            buyer TEXT, request TEXT, parent TEXT, bid INTEGER, list_price INTEGER,
+            floor INTEGER, response TEXT, PRIMARY KEY (buyer, request, parent))""")
+
+    def publish(self, prices, *, floors=None):
         if len(prices) > 128:
             raise ValueError("catalog limit")
-        self.prices = {_identifier(k): _amount(v) for k, v in prices.items()}
+        catalog = {_identifier(k): _amount(v) for k, v in prices.items()}
+        minimum = {_identifier(k): _amount(v) for k, v in (floors or {}).items()}
+        if any(k not in catalog or v > catalog[k] for k,v in minimum.items()):
+            raise ValueError("invalid floor")
+        with self._lock:
+            self.prices, self.floors = catalog, minimum
 
     def _apply(self, buyer, msg):
         if buyer not in self.buyers:
@@ -96,15 +105,43 @@ class Provider:
                 self.db.execute("INSERT INTO quotes(buyer,request,quote) VALUES(?,?,?)",
                                 (*key, json.dumps(quote)))
                 return quote
-            if not row or msg.get("op") != "accept":
+            if not row or msg.get("op") not in ("accept", "counter"):
                 raise ValueError("unknown request")
             quote = json.loads(row[0])
+            cap = quote["capability"]
+            price, floor = self.prices.get(cap), self.floors.get(cap)
+            rounds = self.db.execute(
+                "SELECT parent,bid,list_price,floor,response FROM counter_rounds WHERE buyer=? AND request=?",
+                key).fetchall()
+            if msg["op"] == "counter":
+                if (row[1] or quote["agent"] != self.name or cap != msg.get("capability")
+                        or now >= quote["expires_at"] or floor is None):
+                    raise ValueError("counter unavailable")
+                bid = _amount(msg.get("bid"))
+                for parent, previous, original, minimum, response in rounds:
+                    if price != original or minimum != floor:
+                        raise ValueError("policy changed")
+                    if parent == msg.get("id"):
+                        if previous == bid and json.loads(response) == quote:
+                            return quote
+                        raise ValueError("superseded offer")
+                current = quote["usd_cents"]
+                if (quote["id"] != msg.get("id") or len(rounds) >= 3 or bid >= current
+                        or current <= floor or (not rounds and current != price)):
+                    raise ValueError("invalid counter")
+                revised = dict(quote, id=secrets.token_hex(16), usd_cents=max(floor, (current + bid)//2))
+                data = json.dumps(revised)
+                self.db.execute("INSERT INTO counter_rounds VALUES(?,?,?,?,?,?,?)",
+                                (*key, quote["id"], bid, price, floor, data))
+                self.db.execute("UPDATE quotes SET quote=? WHERE buyer=? AND request=?", (data,*key))
+                return revised
             if (quote["id"] != msg.get("id") or quote["agent"] != self.name
                     or quote["capability"] != msg.get("capability")
                     or _amount(msg.get("usd_cents")) != quote["usd_cents"]):
                 raise ValueError("offer mismatch")
             if not row[1]:
-                if now >= quote["expires_at"] or self.prices.get(quote["capability"]) != quote["usd_cents"]:
+                if (now >= quote["expires_at"] or (not rounds and price != quote["usd_cents"])
+                        or any(r[2:4] != (price, floor) for r in rounds)):
                     raise ValueError("obsolete offer")
                 self.db.execute("UPDATE quotes SET accepted=1 WHERE buyer=? AND request=?", key)
             return {"accepted": quote["id"]}
@@ -203,6 +240,19 @@ class Directory:
             raise ValueError("unacceptable offer")
         _identifier(offer["id"])
         return offer
+
+    async def counter(self, offer, bid):
+        """Request a revised quote. No acceptance or payment is implied."""
+        if _amount(bid) >= _amount(offer["usd_cents"]):
+            raise ValueError("bid must be lower")
+        result = await self._call(offer["agent"], dict(op="counter", request_id=offer["request_id"],
+                                  id=offer["id"], capability=offer["capability"], bid=bid))
+        if (result.keys() != offer.keys() or _identifier(result["id"]) == offer["id"]
+                or not bid <= _amount(result["usd_cents"]) < offer["usd_cents"]
+                or _amount(result["expires_at"]) <= time.time()
+                or any(result[k] != offer[k] for k in offer if k not in ("id", "usd_cents"))):
+            raise ValueError("invalid revision")
+        return result
 
     async def accept(self, offer, budget):
         if _amount(offer["usd_cents"]) > _amount(budget):

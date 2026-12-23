@@ -1,6 +1,8 @@
 import asyncio
 import hashlib
+import json
 import os
+import sqlite3
 import ssl
 import subprocess
 import tempfile
@@ -19,6 +21,42 @@ def certificate(root, name):
 
 
 class Market(unittest.IsolatedAsyncioTestCase):
+    def test_upgrade_and_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"legacy.db"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE quotes(buyer TEXT, request TEXT, quote TEXT,
+                       accepted INTEGER DEFAULT 0, PRIMARY KEY(buyer,request))""")
+            old = dict(id="old", agent="north", request_id="legacy", capability="java",
+                       usd_cents=100, duration_ms=30000, expires_at=1)
+            db.execute("INSERT INTO quotes VALUES(?,?,?,1)", ("buyer","legacy",json.dumps(old)))
+            db.commit()
+            db.close()
+            p = Provider("north", {"java":100}, ["buyer"], path)
+            try:
+                self.assertEqual(p._apply("buyer",dict(old, op="accept")), {"accepted":"old"})
+                offer = p._apply("buyer",dict(op="quote", capability="java",request_id="new"))
+                bid = dict(offer, op="counter", bid=10)
+                with self.assertRaises(ValueError):
+                    p._apply("buyer",bid)
+                p.publish({"java":100}, floors={"java":1})
+                revised = p._apply("buyer",bid)
+            finally:
+                p.db.close()
+            p = Provider("north", {"java":100}, ["buyer"], path, floors={"java":1})
+            try:
+                self.assertEqual(p._apply("buyer",bid),revised)
+                for _ in range(2):
+                    revised = p._apply("buyer",dict(revised, op="counter",bid=0))
+                self.assertGreater(revised["usd_cents"],1)
+                with self.assertRaises(ValueError):
+                    p._apply("buyer",dict(revised, op="counter",bid=0))
+                p.publish({"java":100},floors={"java":20})
+                with self.assertRaises(ValueError):
+                    p._apply("buyer",dict(revised,op="accept"))
+            finally:
+                p.db.close()
+
     async def test_federation(self):
         async with AsyncExitStack() as stack:
             root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -32,7 +70,7 @@ class Market(unittest.IsolatedAsyncioTestCase):
                 tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH, cafile=cert)
                 tls.verify_mode = ssl.CERT_REQUIRED
                 tls.load_cert_chain(pem,private)
-                provider = Provider(name, {"java":price}, [buyer], root/name)
+                provider = Provider(name, {"java":price}, [buyer], root/name, floors={"java":2} if name=="north" else None)
                 stack.callback(provider.db.close)
                 server = await stack.enter_async_context(await provider.listen("127.0.0.1",0,tls))
                 peers[name] = Peer("127.0.0.1", server.sockets[0].getsockname()[1], fingerprint)
@@ -46,8 +84,14 @@ class Market(unittest.IsolatedAsyncioTestCase):
                 clients.append(["java", "-cp", cp, "MarketCheck"])
             for count, cmd in enumerate(clients, 1):
                 north = peers["north"]
+                snapshot = json.loads(Path("examples/live.json").read_bytes())
+                snapshot["events"] = snapshot["events"][:count]
+                (root/"snapshot").write_text(json.dumps(snapshot))
                 process = await asyncio.create_subprocess_exec(
-                    *cmd, cert, key, root/"north.pem", str(north.port), north.fingerprint)
+                    *cmd, cert, key, root/"north.pem", str(north.port), north.fingerprint,
+                    Path("sdk/python/anp_recovery.py").resolve(), root/"cursor.db",
+                    Path(os.getenv("CARGO_TARGET_DIR","target")).resolve()/"debug/ai-native-protocol",
+                    root/"snapshot")
                 try:
                     self.assertEqual(await asyncio.wait_for(process.wait(), 20), 0)
                 finally:
@@ -77,6 +121,17 @@ class Market(unittest.IsolatedAsyncioTestCase):
             receipt = recovered._apply(buyer, dict(op="accept", request_id="job1", id=offer["id"],
                                                    capability="java", usd_cents=3))
             self.assertEqual(receipt, receipts[0])
+            original = await directory.quote("north","rounds","java",5)
+            revision = await directory.counter(original,3)
+            self.assertEqual(revision, await directory.counter(original,3))
+            with self.assertRaises(ValueError):
+                await directory.accept(original,5)
+            second = await directory.counter(revision,2)
+            final = await directory.counter(second,0)
+            self.assertEqual([v["usd_cents"] for v in (revision,second,final)], [4,3,2])
+            with self.assertRaises(ValueError):
+                await directory.counter(final,0)
+            self.assertEqual(await directory.accept(final,2), {"accepted":final["id"]})
             stale = await directory.quote("north","job2","java",5)
             providers["north"].publish({"python":4})
             with self.assertRaises(ValueError):
