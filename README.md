@@ -1,3 +1,5 @@
+<img src="assets/ai-native-protocol.png" width="112" alt="AI Native Protocol">
+
 # AI Native Protocol
 
 Carry an agent decision across tool results, agent messages and event streams without losing the votes behind it. The Rust CLI validates both sides of each conversion.
@@ -20,6 +22,27 @@ The two participants voted for different proposals. The output keeps `status` at
 
 The CLI works locally. It supports an MCP tool result, an A2A data part, a Kafka record value and a Chaski event payload. The host application handles network sessions and delivery.
 
+## Optional peer transport
+
+The [experimental Rust P2P library](p2p/README.md) carries decisions over multiplexed QUIC or TCP with Noise and Yamux. It has a separate Cargo manifest and leaves the CLI dependency set unchanged.
+
+### Run two local peers
+
+Build the optional exchange example from this directory. The Python check
+starts separate receiver and sender processes over QUIC and TCP, compares
+the entire received decision with the input and exits. No broker is needed.
+
+```sh
+cargo build --locked --manifest-path p2p/Cargo.toml --example exchange
+python3 p2p/examples/check_exchange.py "${CARGO_TARGET_DIR:-p2p/target}/debug/examples/exchange"
+```
+
+For manual execution see [two terminals](p2p/README.md#two-terminals).
+This loopback example uses ephemeral identities. Only run it with sample data
+on a trusted machine. [Roadmap and acceptance criteria](docs/ROADMAP.md).
+
+## Compatibility
+
 Read the [specification](SPEC.md) and the [decision profile](aap.json). The release version is 0.1.0. The wire identifier stays `ai-native/0.1` for compatibility.
 
 To let the receiver choose the representation, follow the [capability exchange example](SPEC.md#8-local-capability-discovery).
@@ -37,3 +60,9 @@ python3 -m venv .venv
 [Releases](https://github.com/roanbrasil/ai-native-protocol/releases) · [Tags](https://github.com/roanbrasil/ai-native-protocol/tags)
 
 [<img src="assets/logo-192.webp" width="34" alt="daath.ai"> Developed by daath.ai](https://daath.ai)
+
+## Offline evidence and reconnects
+
+[Run the evidence tutorial](evidence/README.md) to merge independent AAP decisions, verify a Merkle proof, reproduce a raw IPFS CID and synchronize missing events over QUIC or TCP/Yamux. The optional module is experimental. See [design decisions and research](docs/DISTRIBUTED-EVIDENCE.md) and the [issue roadmap](docs/ROADMAP.md).
+
+For [negotiation vectors](examples/negotiation.json), overlay each patch on a fresh CLI describe result. Run pack-for with [the split vote](examples/split.json). Expect the indicated error or unpack with the single offered binding and compare the full JSON value. Run `bash tools/conformance.sh core` to reproduce.

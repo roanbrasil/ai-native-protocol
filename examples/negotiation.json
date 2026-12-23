@@ -1,0 +1,10 @@
+[
+  {"patch":{"parent":"ai-native/2"},"error":"unsupported_parent"},
+  {"patch":{"max_bytes":64},"error":"payload_too_large"},
+  {"patch":{"supports":[]},"error":"missing_capability"},
+  {"patch":{"bindings":["future@9"]},"error":"no_common_binding"},
+  {"patch":{"bindings":["mcp@2025-11-25"]}},
+  {"patch":{"bindings":["a2a@1.0"]}},
+  {"patch":{"bindings":["kafka-value@1"]}},
+  {"patch":{"bindings":["chaski-payload@1"]}}
+]
