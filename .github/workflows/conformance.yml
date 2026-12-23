@@ -34,3 +34,6 @@ jobs:
       - name: Verify concurrent binary streams on both transports
         if: matrix.package == 'p2p'
         run: cargo run --manifest-path p2p/Cargo.toml --locked --example multiplex -- 300
+      - name: Verify compact payload negotiation and CLI
+        if: matrix.package == 'core'
+        run: bash tools/compact-check.sh

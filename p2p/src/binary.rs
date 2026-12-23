@@ -38,3 +38,27 @@ pub async fn receive<R: AsyncRead + Unpin>(stream: &mut R, buf: &mut Vec<u8>) ->
     buf.resize(HEADER + len, 0);
     stream.read_exact(&mut buf[HEADER..]).await
 }
+
+#[cfg(feature = "compact")]
+pub mod v2 {
+    use super::*;
+    use ai_native_protocol::binary::compact::{Compact, Policy};
+    pub const STREAMS: [StreamProtocol; 3] = [
+        StreamProtocol::new("/ai-native/bin/decision/2"),
+        StreamProtocol::new("/ai-native/bin/live/2"),
+        StreamProtocol::new("/ai-native/bin/offer/2"),
+    ];
+    pub async fn negotiate<'a, S: AsyncRead + AsyncWrite + Unpin>(
+        stream: &mut S,
+        registry: &'a Registry,
+        code: u8,
+        policy: Policy,
+    ) -> io::Result<Compact<'a>> {
+        let hello = registry.propose(code, policy).map_err(Error::other)?;
+        write_frame(stream, hello.as_bytes()).await?;
+        let remote = String::from_utf8(read_frame(stream).await?).map_err(Error::other)?;
+        registry
+            .compact(code, policy, &remote)
+            .map_err(Error::other)
+    }
+}

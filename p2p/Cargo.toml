@@ -13,9 +13,14 @@ futures = "0.3"
 tokio = {version="1",features=["macros","rt-multi-thread","time","sync"]}
 
 [features]
+compact = ["ai-native-protocol/compact"]
 evidence = ["dep:ai-native-evidence"]
 relay = ["libp2p/relay", "libp2p/autonat", "libp2p/identify"]
 
 [[example]]
 name = "relay_lab"
 required-features = ["relay"]
+
+[[example]]
+name = "latency"
+required-features = ["compact"]
