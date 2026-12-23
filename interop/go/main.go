@@ -14,8 +14,10 @@ import (
 
 func echo(s network.Stream) {
 	defer s.Close()
-	s.SetDeadline(time.Now().Add(10 * time.Second))
 	for {
+		if err := s.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
+			return
+		}
 		var n uint32
 		if binary.Read(s, binary.BigEndian, &n) != nil {
 			return

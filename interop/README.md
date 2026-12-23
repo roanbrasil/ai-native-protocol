@@ -25,3 +25,16 @@ One local x86-64 debug run with 2000 measured requests per stream on December 23
 | QUIC | 65536 | 979.8 | 1356.3 | 1588.0 | 2526.3 |
 
 The Go QUIC stack reported a 416 KiB receive buffer against a requested 7168 KiB. This small loopback sample cannot establish production performance or performance on lossy links. Test optimized builds, repeat in alternating order and report host limits before selecting a deployment transport.
+
+### Longer run and timeout regression
+
+Running with ANP_ROUNDS=10000 exposed an unexpected EOF during QUIC. The Go fixture used one absolute ten-second deadline for the entire connection stream. It now sets a fresh ten-second deadline before reading each frame. An idle or stalled frame still times out. The outer Rust deadline remains 120 seconds per transport run. The Go regression test checks renewal against the framing vectors without sleeping.
+
+After the fix all 40,000 measured echo exchanges completed and matched their requests. The following local debug sample uses the same units as above. The Go test build overlapped part of the run. Host contention and receive buffer limits make these diagnostics unsuitable for choosing a production default.
+
+| Transport | Bytes | P50 | P95 | P99 | P99.9 |
+|---|---:|---:|---:|---:|---:|
+| TCP/Yamux | 64 | 401.0 | 856.7 | 1621.5 | 4568.4 |
+| TCP/Yamux | 65536 | 562.6 | 1000.2 | 2171.0 | 5071.4 |
+| QUIC | 64 | 1711.7 | 5202.3 | 8993.0 | 14851.3 |
+| QUIC | 65536 | 1887.6 | 6584.3 | 11295.1 | 18818.3 |
