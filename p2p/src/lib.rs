@@ -1,5 +1,7 @@
 //! Optional asynchronous transport. Applications own and poll the swarm.
 pub mod capability;
+#[cfg(feature = "evidence")]
+pub mod evidence;
 use libp2p::{
     gossipsub, identity, kad, noise,
     swarm::{behaviour::toggle::Toggle, NetworkBehaviour},

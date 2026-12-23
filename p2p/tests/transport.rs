@@ -18,6 +18,8 @@ async fn exchange(address: &str) {
     let peer = *server.local_peer_id();
     let sender = *client.local_peer_id();
     let mut incoming = server.behaviour().channels.new_control();
+    #[cfg(feature = "evidence")]
+    let mut evidence = incoming.accept(ai_native_p2p::evidence::SNAPSHOT).unwrap();
     let mut caps = incoming.accept(CAPABILITIES).unwrap();
     let mut decisions = incoming.accept(DECISIONS).unwrap();
     assert!(incoming.accept(DECISIONS).is_err());
@@ -77,6 +79,29 @@ async fn exchange(address: &str) {
             .unpack(binding, &body)
             .unwrap()
             .contains("needs_review"));
+        #[cfg(feature = "evidence")]
+        {
+            use ai_native_evidence::Journal;
+            use ai_native_p2p::evidence::{pull, serve, SNAPSHOT};
+            let mut left = Journal::default();
+            let mut right = Journal::default();
+            left.append(&sender.to_string(), payload).unwrap();
+            right.append(&peer.to_string(), payload).unwrap();
+            let mut outbound = control.open_stream(peer, SNAPSHOT).await.unwrap();
+            let (remote, mut inbound) = evidence.next().await.unwrap();
+            assert_eq!(remote, sender);
+            let (a, b) = tokio::join!(serve(&mut outbound, &left), pull(&mut inbound, &mut right));
+            a.unwrap();
+            b.unwrap();
+            let (a, b) = tokio::join!(serve(&mut inbound, &right), pull(&mut outbound, &mut left));
+            a.unwrap();
+            b.unwrap();
+            assert_eq!(left.heads().count(), 2);
+            let (a, b) = tokio::join!(serve(&mut outbound, &left), pull(&mut inbound, &mut right));
+            assert_eq!(a.unwrap(), 2);
+            b.unwrap();
+            assert_eq!(left.checkpoint(), right.checkpoint());
+        }
         reply.write_all(b"ok").await.unwrap();
         reply.flush().await.unwrap();
         let mut ack = [0; 2];

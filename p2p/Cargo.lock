@@ -60,9 +60,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ai-native-evidence"
+version = "0.1.0"
+dependencies = [
+ "ai-native-protocol",
+ "cid",
+ "rs_merkle",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ai-native-p2p"
 version = "0.1.0"
 dependencies = [
+ "ai-native-evidence",
  "ai-native-protocol",
  "futures",
  "libp2p",
@@ -347,6 +359,17 @@ dependencies = [
  "cipher",
  "poly1305",
  "zeroize",
+]
+
+[[package]]
+name = "cid"
+version = "0.11.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7845ee6a66ecbdd70454dd691664fc7878529e82bf0a8c15f03f5c29fde528f1"
+dependencies = [
+ "multibase",
+ "multihash",
+ "unsigned-varint 0.8.0",
 ]
 
 [[package]]
@@ -2470,6 +2493,15 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rs_merkle"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bb09b49230ba22e8c676e7b75dfe2887dea8121f18b530ae0ba519ce442d2b21"
+dependencies = [
+ "sha2",
 ]
 
 [[package]]
