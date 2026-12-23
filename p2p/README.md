@@ -173,3 +173,16 @@ Separate reservations preserve control capacity under bulk pressure. They do not
 Use capability_key for exact discovery. Resolve localized intent through a host-reviewed Ontology alias map. After live validation and authorization, pass only compatible candidates to Ontology::rank. Each must match the ontology revision, operation, region, cost ceiling in millionths of the same currency and latency ceiling in milliseconds. Without a request vector, prefer lower cost and latency, then PeerId. With a vector, first prefer higher cosine similarity within an identical embedding space. Use immutable model, tokenizer and preprocessing revisions in the space ID. Invalid dimensions, zero norms, non-finite vectors and mismatches abstain.
 
 Run `cargo test --locked --manifest-path p2p/Cargo.toml --test ranking`. The English, French and Portuguese fixtures supply three explicit aliases, two eligible peers and two synthetic vector spaces. In the initial ranking both expected providers are returned in each language (6 of 6 expected, 6 returned, precision and recall 1.0). Unknown intents return no peers. Switching the request to v2 excludes both v1 peers until a matching offer arrives. Production hosts should populate a parallel v2 index and compare decisions before switching. These fixtures measure deterministic filter behavior only. No model or tokenizer is invoked, so inference token use inside the test is zero. Measure external embedding generation separately before estimating savings.
+
+## Admission telemetry
+
+Share one Admission across handlers. Read `snapshot(lane)` for a consistent per-lane snapshot or append `prometheus()?` to your protected metrics endpoint. No listener is started. Only the fixed lane labels control, tokens and bulk are exposed. Do not add peer IDs, prompt text or request IDs as metric labels.
+
+The instance caps active permits at 512 control, 1024 token and 256 bulk reservations. Each limit equals the per-peer stream allowance multiplied by the default 128 connection ceiling. Both the byte and permit limits apply. Hold one permit per active stream through cancellation and buffer release.
+
+- active and reserved_bytes are current permit gauges. They exclude transport and allocator overhead.
+- accepted_total and invalid_total count admitted and malformed requests.
+- peer_limited_total, stream_limited_total and byte_limited_total count valid rejected requests. The first matching reason wins in that order.
+- lock_wait_nanoseconds_total and max_lock_wait_nanoseconds measure elapsed time to acquire the reservation mutex. The API rejects immediately on exhaustion. It has no pending application queue.
+
+For example, `sum by (lane) (rate(anp_admission_byte_limited_total[5m]))` estimates byte-budget rejections per second. Compare against accepted_total before adjusting reservations. A high peer_limited_total can be caused by one busy peer, even with unused global capacity.
