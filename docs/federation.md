@@ -106,3 +106,40 @@ PYTHONPATH=sdk/python python3 sdk/tests/market.py
 This creates two loopback providers with independent certificates and files.
 It checks price ranking, identity rejection, concurrent duplicate requests,
 withdrawal, stale offers, unavailable peers and lease expiry.
+
+## TypeScript buyer on Node
+
+Import [Directory](../sdk/typescript/market.ts) from the Node SDK. Run
+`npm ci --prefix sdk/typescript` to install TypeScript and Node types.
+Give the buyer a distinct client certificate, private key and trusted CA.
+Use the provider's certificate fingerprint, not the CA fingerprint.
+
+```ts
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { Directory } from "./sdk/typescript/market";
+
+async function requestReview() {
+  const directory = new Directory({
+    north: {
+      host: "agent.example.org", port: 9444,
+      ca: readFileSync("ca.pem"), cert: readFileSync("buyer.pem"),
+      key: readFileSync("buyer.key"),
+      fingerprint: process.env.PROVIDER_SHA256 ?? "",
+    },
+  });
+  const unavailable = await directory.refresh();
+  if (unavailable.length) console.warn("Unavailable", unavailable);
+  const [best] = directory.find("java.review", 10);
+  if (!best) return;
+  const offer = await directory.quote(best.agent, randomUUID(), "java.review", best.price);
+  console.log(offer);
+  // After approval and durable storage of this offer:
+  // const receiptId = await directory.accept(offer, best.price);
+}
+requestReview().catch(console.error);
+```
+
+Concurrent refreshes share a promise. Acceptance requires an explicit call.
+The returned string is the accepted offer ID. Run `bash tools/sdk-check.sh`
+to verify the Node buyer against the Python server using temporary certificates.

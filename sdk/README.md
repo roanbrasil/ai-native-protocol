@@ -82,8 +82,8 @@ mutual TLS is enabled. Profile 2 uses channel 42 in these examples.
 | [Python](../docs/sessions.md) | await discover([peer], ctx, 2) | async with connect(*peer, ctx, 2, True) as s | await s.send(42, data), await s.receive(42) |
 
 Java sessions use Jackson via sdk/java/pom.xml. TypeScript sessions import
-sdk/typescript/session.ts. Python currently hosts the optional federated
-directory and service negotiation API. These use a separate control port.
+sdk/typescript/session.ts. Python hosts the optional federated
+directory and service negotiation API. [TypeScript buyers](../docs/federation.md#typescript-buyer-on-node) can query and accept offers on the same control port.
 
 ## Cross-language verification
 

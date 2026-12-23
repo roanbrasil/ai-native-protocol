@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import os
 import ssl
 import subprocess
 import tempfile
@@ -36,6 +37,19 @@ class Market(unittest.IsolatedAsyncioTestCase):
                 server = await stack.enter_async_context(await provider.listen("127.0.0.1",0,tls))
                 peers[name] = Peer("127.0.0.1", server.sockets[0].getsockname()[1], fingerprint)
                 providers[name], servers[name] = provider, server
+            if module := os.getenv("ANP_MARKET_JS"):
+                north = peers["north"]
+                process = await asyncio.create_subprocess_exec(
+                    "node", "sdk/tests/market-check.cjs", module, cert, key, root/"north.pem",
+                    str(north.port), north.fingerprint)
+                try:
+                    self.assertEqual(await asyncio.wait_for(process.wait(), 20), 0)
+                finally:
+                    if process.returncode is None:
+                        process.kill()
+                        await process.wait()
+                self.assertEqual(providers["north"].db.execute(
+                    "SELECT sum(accepted) FROM quotes").fetchone(), (1,))
             directory = Directory(peers,ctx)
             self.assertEqual(await directory.refresh(), [])
             self.assertEqual(directory.find("java",5), [(3,"south"),(5,"north")])
