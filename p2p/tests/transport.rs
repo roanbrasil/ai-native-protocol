@@ -48,6 +48,14 @@ async fn exchange(address: &str) {
         }
     }
     let work = async {
+        use ai_native_p2p::admission::{Admission, Lane};
+        let admission = Admission::default();
+        let _full = admission
+            .reserve(sender, Lane::Bulk, 16 * 1024 * 1024)
+            .unwrap();
+        assert!(admission.reserve(sender, Lane::Bulk, 1).is_err());
+        let _offer_slot = admission.reserve(sender, Lane::Control, 65536).unwrap();
+        let _decision_slot = admission.reserve(sender, Lane::Tokens, 131072).unwrap();
         let mut c = control.clone();
         let (a, b) = tokio::join!(
             control.open_stream(peer, CAPABILITIES),
@@ -94,8 +102,12 @@ async fn exchange(address: &str) {
             .unpack(binding, &body)
             .unwrap()
             .contains("needs_review"));
+        drop(_full);
         #[cfg(feature = "evidence")]
         {
+            let _sync = admission
+                .reserve(sender, Lane::Bulk, ai_native_evidence::MAX_BYTES)
+                .unwrap();
             use ai_native_evidence::Journal;
             use ai_native_p2p::evidence::{pull, serve, SNAPSHOT};
             let mut left = Journal::default();
@@ -160,7 +172,9 @@ async fn signed_notice_and_dht_lookup() {
         let mut b=build(Keypair::generate_ed25519(),options).unwrap();
         let sender=*a.local_peer_id();
         let receiver=*b.local_peer_id();
-        let topic=gossipsub::IdentTopic::new("test-capability");
+        use ai_native_p2p::capability::{TOPIC,Notices,notice,capability_key};
+        let topic=gossipsub::IdentTopic::new(TOPIC);
+        let k=capability_key("ayllu/aap/0.1","debate.decision").unwrap();
         b.behaviour_mut().gossip.as_mut().unwrap().subscribe(&topic).unwrap();
         b.behaviour_mut().discovery.as_mut().unwrap().set_mode(Some(kad::Mode::Server));
         b.listen_on("/ip4/127.0.0.1/udp/0/quic-v1".parse().unwrap()).unwrap();
@@ -175,7 +189,7 @@ async fn signed_notice_and_dht_lookup() {
             tokio::select! {
                 e=a.select_next_some()=>match e {
                     SwarmEvent::Behaviour(NetworkEvent::Gossip(gossipsub::Event::Subscribed{peer_id,..})) if peer_id==receiver=>{
-                        a.behaviour_mut().gossip.as_mut().unwrap().publish(topic.clone(),b"ready").unwrap();
+                        a.behaviour_mut().gossip.as_mut().unwrap().publish(topic.clone(),notice(&k,110)).unwrap();
                     },
                     SwarmEvent::Behaviour(NetworkEvent::Discovery(kad::Event::OutboundQueryProgressed{id,result:kad::QueryResult::GetClosestPeers(Ok(result)),..})) if id==lookup=>{
                         resolved=result.peers.iter().any(|p|p.peer_id==receiver);
@@ -184,7 +198,10 @@ async fn signed_notice_and_dht_lookup() {
                 },
                 e=b.select_next_some()=>if let SwarmEvent::Behaviour(NetworkEvent::Gossip(gossipsub::Event::Message{message,..}))=e {
                     assert_eq!(message.source,Some(sender));
-                    assert_eq!(message.data,b"ready");
+                    let mut cache=Notices::default();
+                    assert_eq!(cache.observe(&message,&k,100),Some(sender));
+                    assert_eq!(cache.observe(&message,&k,100),None);
+                    assert_eq!(Notices::default().observe(&message,&k,110),None);
                     received=true;
                 }
             }
@@ -231,5 +248,26 @@ async fn discover_provider_through_a_seed() {
                 }
             }
         }
+        use ai_native_p2p::capability::live_offer;
+        let mut inbound=agent.behaviour().channels.new_control().accept(CAPABILITIES).unwrap();
+        let mut control=client.behaviour().channels.new_control();
+        let check=async{
+            let reply=async{
+                let (_,mut stream)=inbound.next().await.unwrap();
+                write_frame(&mut stream,doc.to_string().as_bytes()).await.unwrap();
+            };
+            let (offer,())=tokio::join!(live_offer(&mut control,provider,Duration::from_secs(5)),reply);
+            let profile=Profile::aap().unwrap();
+            let offer=offer.unwrap();
+            profile.select_peer(&offer).unwrap();
+            assert!(profile.select_peer(&offer.replace("debate.decision","other")).is_err());
+        };
+        tokio::pin!(check);
+        loop{tokio::select!{_=seed.select_next_some()=>{},_=client.select_next_some()=>{},_=agent.select_next_some()=>{},_= &mut check=>break}}
+        agent.behaviour_mut().discovery.as_mut().unwrap().stop_providing(&key);
+        let mut control=client.behaviour().channels.new_control();
+        let stale=live_offer(&mut control,provider,Duration::from_millis(100));
+        tokio::pin!(stale);
+        loop{tokio::select!{_=client.select_next_some()=>{},_=agent.select_next_some()=>{},result=&mut stale=>{assert_eq!(result.unwrap_err().kind(),std::io::ErrorKind::TimedOut);break;}}}
     }).await.unwrap();
 }
