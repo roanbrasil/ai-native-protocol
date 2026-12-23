@@ -1,0 +1,6 @@
+{"protocol":"ai-native/live/0.1","run":"demo-42","agents":["codex","antigravity"],"events":[
+{"seq":1,"step":0,"ms":0,"kind":"started"},
+{"seq":2,"step":0,"ms":23,"kind":"tool"},
+{"seq":3,"step":0,"ms":105,"kind":"waiting"},
+{"seq":4,"step":1,"ms":222,"kind":"started"},
+{"seq":5,"step":1,"ms":304,"kind":"completed"}]}
