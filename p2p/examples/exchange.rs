@@ -12,7 +12,10 @@ type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
-    tokio::time::timeout(Duration::from_secs(90), run()).await?
+    let ms = std::env::var("ANP_EXCHANGE_TIMEOUT_MS")
+        .unwrap_or_else(|_| "90000".into())
+        .parse::<u64>()?;
+    tokio::time::timeout(Duration::from_millis(ms), run()).await?
 }
 async fn run() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();

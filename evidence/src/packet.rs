@@ -87,3 +87,28 @@ fn late_ack_and_retries() {
     k.channel = "other".into();
     assert_eq!(r.accept(k, b), Ok(true));
 }
+
+#[test]
+fn disconnect_before_and_after_acceptance() {
+    let key = Key {
+        sender: "producer".into(),
+        receiver: "worker".into(),
+        channel: "epoch1".into(),
+        sequence: 1,
+    };
+    let mut inbox = Receipts::default();
+    let body = [3; 32];
+    // First connection breaks before validation. No dispatch.
+    assert_eq!(inbox.status(&key), None);
+    let mut executions = 0;
+    for _ in 0..3 {
+        if inbox.accept(key.clone(), body).unwrap() {
+            executions += 1;
+        }
+        // Connection breaks after acceptance but before receipt delivery.
+        inbox.timeout(&key).unwrap();
+    }
+    assert_eq!(executions, 1);
+    inbox.ack(&key, body, [4; 32]).unwrap();
+    assert_eq!(inbox.accept(key, body), Ok(false));
+}

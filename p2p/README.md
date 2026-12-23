@@ -121,3 +121,5 @@ trusted workstation and synthetic data. The sender pins the advertised peer
 ID, but the receiver does not maintain an allowlist. The network exchange
 has a 90-second deadline. Supply a finite stdin file. Use a fresh receiver
 for each exchange. No deployment, durable ACK or automatic retry is implied.
+
+Set ANP_EXCHANGE_TIMEOUT_MS to override the example network deadline in milliseconds. The CLI reads finite stdin synchronously. Run `bash tools/conformance.sh p2p` from the repository root to exercise both transports, malformed JSON, a mismatched peer ID and an idle receiver timeout. See [receipt semantics](../evidence/README.md#reconnect-contract-for-host-implementations) before retrying a request.

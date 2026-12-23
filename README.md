@@ -64,3 +64,5 @@ python3 -m venv .venv
 ## Offline evidence and reconnects
 
 [Run the evidence tutorial](evidence/README.md) to merge independent AAP decisions, verify a Merkle proof, reproduce a raw IPFS CID and synchronize missing events over QUIC or TCP/Yamux. The optional module is experimental. See [design decisions and research](docs/DISTRIBUTED-EVIDENCE.md) and the [issue roadmap](docs/ROADMAP.md).
+
+For [negotiation vectors](examples/negotiation.json), overlay each patch on a fresh CLI describe result. Run pack-for with [the split vote](examples/split.json). Expect the indicated error or unpack with the single offered binding and compare the full JSON value. Run `bash tools/conformance.sh core` to reproduce.

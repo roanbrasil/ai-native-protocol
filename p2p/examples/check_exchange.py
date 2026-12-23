@@ -24,3 +24,37 @@ for transport in ("quic", "tcp"):
         finally:
             if receiver.poll() is None:
                 receiver.kill()
+
+# Negative cases use only disposable peers in this process group.
+import os
+
+expired = subprocess.run(
+    [exe, "receive", "tcp"], capture_output=True, timeout=10,
+    env={**os.environ, "ANP_EXCHANGE_TIMEOUT_MS": "200"},
+)
+assert expired.returncode and b"Elapsed" in expired.stderr and not expired.stdout
+
+def reject(address, payload):
+    result = subprocess.run(
+        [exe, "send", address], input=payload, capture_output=True, timeout=15,
+    )
+    if not result.returncode or result.stdout:
+        raise RuntimeError("invalid exchange accepted")
+    return result.stderr
+
+peers = []
+try:
+    addresses = []
+    for _ in range(2):
+        proc = subprocess.Popen([exe, "receive", "tcp"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        peers.append(proc)
+        addresses.append(proc.stderr.readline().decode().strip())
+    reject(addresses[0], b"{")
+    wrong = addresses[0].rsplit("/", 1)[0] + "/" + addresses[1].rsplit("/", 1)[1]
+    error = reject(wrong, sample.read_bytes())
+    if b"WrongPeerId" not in error:
+        raise RuntimeError(error)
+finally:
+    for proc in peers:
+        proc.kill()
+        proc.wait()
