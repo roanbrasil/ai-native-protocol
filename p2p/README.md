@@ -46,7 +46,7 @@ flowchart TD
 3. Open `/ai-native/capabilities/0.1` and send the receiver's
    `Profile::describe()` JSON. Use `select_peer` and `pack_for` to select
    the binding. The example handles one decision per exchange.
-4. Send the resulting wire bytes over `/ai-native/decision/0.1` and validate
+4. Send the selected binding name and the resulting wire bytes as two frames over `/ai-native/decision/0.1` and validate
    them with `unpack`. Frame each record using a four-byte big-endian length
    followed by at most 65,536 bytes. Discard the stream after an interrupted
    frame. The profile's smaller payload limit still applies. Other protocol
@@ -77,3 +77,47 @@ Remote records may persist until expiry.
 
 The `discover_provider_through_a_seed` test connects three independent
 loopback swarms. Only the seed address is provided to the requester.
+
+## Two terminals
+
+From the repository root build the example and start a one-shot receiver.
+
+```sh
+cargo build --locked --manifest-path p2p/Cargo.toml --example exchange
+bin="${CARGO_TARGET_DIR:-p2p/target}/debug/examples/exchange"
+"$bin" receive quic > received.json
+```
+
+Copy the complete multiaddress printed on stderr, including the final peer ID.
+In a second terminal in the repository root, paste the address when prompted.
+
+```sh
+bin="${CARGO_TARGET_DIR:-p2p/target}/debug/examples/exchange"
+read -r address
+"$bin" send "$address" < examples/split.json
+```
+
+Inspect `received.json` after the receiver exits. Expect `needs_review`, a
+null winner and both ballots. Repeat with `receive tcp` and a fresh address
+to exercise Noise and Yamux. The script below automates both runs.
+
+```sh
+python3 p2p/examples/check_exchange.py "$bin"
+```
+
+### Exchange contract
+
+The receiver sends one capabilities frame. The sender chooses a binding from
+the advertised list and opens a decision stream. It sends the UTF-8 binding
+name and the packed document in separate frames. The receiver requires the
+same PeerId on both streams, validates the document, writes the payload to
+stdout and replies with `validated`. The sender returns `done` before
+disconnect. Validation confirms application parsing and output only. An
+interrupted exchange can have an unknown outcome. Reconcile any external
+effects before retrying.
+
+The demo binds IPv4 loopback only and accepts the first local peer. Use a
+trusted workstation and synthetic data. The sender pins the advertised peer
+ID, but the receiver does not maintain an allowlist. The network exchange
+has a 90-second deadline. Supply a finite stdin file. Use a fresh receiver
+for each exchange. No deployment, durable ACK or automatic retry is implied.

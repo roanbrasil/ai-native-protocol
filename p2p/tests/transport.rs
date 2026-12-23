@@ -67,8 +67,10 @@ async fn exchange(address: &str) {
             .open_stream(peer, StreamProtocol::new("/unknown/1"))
             .await
             .is_err());
+        write_frame(&mut send, binding.as_bytes()).await.unwrap();
         write_frame(&mut send, wire.as_bytes()).await.unwrap();
         send.close().await.unwrap();
+        assert_eq!(read_frame(&mut recv).await.unwrap(), binding.as_bytes());
         let body = String::from_utf8(read_frame(&mut recv).await.unwrap()).unwrap();
         assert_eq!(body, wire);
         assert!(profile
