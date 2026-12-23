@@ -8,6 +8,8 @@ Carry decisions, live agent runs and service offers across tool results, agent m
 
 ## Start with the common interface
 
+[Discover providers and negotiate service quotes](docs/federation.md)
+
 [Connect two agents, use Agent Live Studio and automate checks with the Codex skill](docs/sessions.md).
 
 Try [binary framing and simultaneous streams](docs/binary.md), [Python, TypeScript, Go and Java SDKs](sdk/README.md) and [semantic capability suggestions](p2p/README.md#native-multiplexing-and-semantic-suggestions).

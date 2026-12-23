@@ -7,7 +7,7 @@ Locate the checkout containing sdk/tests/sessions.py. Read docs/sessions.md ther
 Use an existing writable CARGO_TARGET_DIR if configured. Check free space before builds.
 
 Run the bundled scripts/verify.sh with the checkout path. For full SDK verification
-set ANP_ALL_SDKS=1 when Node, npm, Go, JDK 17 and dependency installation are
+set ANP_ALL_SDKS=1 when Node, npm, Go, Maven, JDK 17 and dependency installation are
 available. This refreshes sdk/typescript/node_modules. Report any skipped checks.
 If verification fails, identify the first failing command and fix within scope,
 then rerun. Stop after two unsuccessful retries and report the blocker.

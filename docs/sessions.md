@@ -14,7 +14,11 @@ ANP_ALL_SDKS=1 bash skills/ai-native-protocol/scripts/verify.sh
 The default checks run Rust tests, negotiate all three reference hello formats,
 disconnect a local TLS server, reconnect a reader and exercise a simulated
 Studio API. The full check adds 150 frame exchanges across five languages.
-Go, Java and TypeScript currently implement framing only.
+Full checks require Maven, JDK 17+, Go, npm and Node. They also run nine
+TLS session exchanges and three rejection cases, plus the [federated market](federation.md).
+To include the actual compiled AIDE Studio handler, set AIDE_LIVE_MODULE
+to the absolute path of packages/studio/dist/live.js. The test substitutes
+the Ollama response and wraps the handler in a test HTTP server.
 
 To install for Codex, copy the entire [skill directory](../skills/ai-native-protocol/)
 into your skills directory. Keep the source checkout available.
@@ -51,6 +55,10 @@ export PYTHONPATH=sdk/python
 python3 examples/session.py read agent.example.org ca.pem client.pem client.key |
   "${CARGO_TARGET_DIR:-target}/debug/ai-native-protocol" inspect-run
 ```
+
+Alternatively run `bash tools/check-remote.sh agent.example.org ca.pem client.pem client.key`
+from the repository root. The script builds the validator and checks the
+response against the bundled fixture. Record the two host identities separately.
 
 Expect demo-42, sequence 5, completed. Stop the demo server with Ctrl+C.
 For certificate failures check the CA, validity and DNS name. For incompatible
@@ -108,5 +116,8 @@ if snapshot:
 The adapter reads GET /api/live and posts approve or cancel with run and step.
 On HTTP 409 refresh the snapshot and request a new decision. Never replay a POST
 automatically. Task text and outputs are excluded from the exported snapshot.
-The tests use a simulated Studio. Distributed registration, DIAL mapping and
-durable recovery require separate integration work.
+Use studio.start(steps) to submit an authorized workflow and obtain the run ID.
+Each step contains agent, model and task. This may invoke a real model.
+The optional handler test covers start, wait, approve, complete and cancel.
+It does not exercise browser authentication or an actual model.
+See [federation](federation.md) for capability lookup and service offers.

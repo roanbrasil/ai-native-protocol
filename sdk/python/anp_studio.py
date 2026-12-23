@@ -34,6 +34,10 @@ class Studio:
         finally:
             conn.close()
 
+    def start(self, steps):
+        """Start an explicitly authorized workflow. Never retry automatically."""
+        return self._request(dict(action="start", steps=steps))["run"]
+
     def snapshot(self):
         run = self._request()
         if run is None:
