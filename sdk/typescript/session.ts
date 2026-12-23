@@ -23,7 +23,7 @@ export class Session {
   private constructor(private socket: TLSSocket, private code: number) {
     this.chunks = socket[Symbol.asyncIterator]();
   }
-  close() { this.socket.destroy(); }
+  close() { this.socket.end(); }
 
   private async read(size: number) {
     const result = Buffer.alloc(size);

@@ -21,19 +21,21 @@ async def main():
     tls.load_cert_chain(tmp/"cert", tmp/"key")
     for code in (1, 2, 3):
         for cmd in clients:
-            done = asyncio.get_running_loop().create_future()
+            print("checking", Path(cmd[0]).name, code, flush=True)
+            results = asyncio.Queue()
             async def handle(reader, writer):
                 try:
                     session = await negotiate(reader, writer, code, True)
                     if not session.compression:
+                        results.put_nowait("discovery")
                         return
                     payload = b"interop" * 500
                     await session.send(42, payload)
                     if await session.receive(42) != payload:
                         raise AssertionError("payload mismatch")
-                    done.set_result(True)
+                    results.put_nowait("exchange")
                 except Exception as exc:
-                    done.set_exception(exc)
+                    results.put_nowait(exc)
                 finally:
                     writer.close()
             async with await asyncio.start_server(handle, "127.0.0.1", 0, ssl=tls) as server:
@@ -42,7 +44,14 @@ async def main():
                 try:
                     if await asyncio.wait_for(process.wait(), 20) != 0:
                         raise AssertionError("SDK failed")
-                    await asyncio.wait_for(done, 5)
+                    phases = set()
+                    for _ in range(2):
+                        result = await asyncio.wait_for(results.get(), 5)
+                        if isinstance(result, Exception):
+                            raise result
+                        phases.add(result)
+                    if phases != {"discovery", "exchange"}:
+                        raise AssertionError("expected one discovery and one exchange")
                 finally:
                     if process.returncode is None:
                         process.kill()
