@@ -123,3 +123,19 @@ has a 90-second deadline. Supply a finite stdin file. Use a fresh receiver
 for each exchange. No deployment, durable ACK or automatic retry is implied.
 
 Set ANP_EXCHANGE_TIMEOUT_MS to override the example network deadline in milliseconds. The CLI reads finite stdin synchronously. Run `bash tools/conformance.sh p2p` from the repository root to exercise both transports, malformed JSON, a mismatched peer ID and an idle receiver timeout. See [receipt semantics](../evidence/README.md#reconnect-contract-for-host-implementations) before retrying a request.
+
+## Custom SDK example
+
+Run `cargo test --locked --manifest-path p2p/Cargo.toml --test transport one_` to open a third-party job status protocol while the capability and decision streams remain live. Both peers run locally. See [exchange](tests/transport.rs) for the runnable code.
+
+1. Choose a namespaced versioned protocol such as `/example.org/job-status/1`. Register it once with `incoming.accept(STATUS)` before dialing.
+2. Poll both swarms while the caller awaits `control.open_stream(peer, STATUS)`. Authorize the peer returned by the incoming stream for this specific protocol. The example compares it with the expected test peer.
+3. Use write_frame and read_frame for a request and response. The example sends job-42 and receives pending. Drop a cancelled stream and keep the other negotiated channels open.
+
+MCP and A2A bindings encode the decision payload. Native MCP sessions and A2A task lifecycles need host adapters. DIAL has no negotiated binding here. Reserve a separate stream ID after agreeing its version and lifecycle. Kafka and Chaski payload checks run with `bash tools/conformance.sh core` without broker clients or servers.
+
+## Independent checkpoint witnesses
+
+With the evidence feature, [witness](src/witness.rs) uses two pinned libp2p identities. Both must sign identical thread, epoch, previous root, current root and count. The verifier requires consecutive epochs and nondecreasing counts. Persist the last accepted statement atomically before using it, including across restart. Check the statement against your local journal. If a witness is offline, retain the last checkpoint and flag pending evidence. Investigate divergent statements before accepting another epoch.
+
+Run `cargo test --locked --manifest-path p2p/Cargo.toml --features evidence synthetic_fork`. The synthetic test exercises stale, repeated-signer and conflicting-root cases. This model cannot prove set inclusion across epochs, detect collusion or establish wall-clock freshness. An external anchor could publish a commitment to the accepted statement for later comparison, at the cost of public timing, finality delays and a chain dependency. Defer anchoring until a deployment requires public verification. No production wallets or ledger calls are used.

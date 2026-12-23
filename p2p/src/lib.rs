@@ -121,3 +121,6 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(feature = "evidence")]
+pub mod witness;

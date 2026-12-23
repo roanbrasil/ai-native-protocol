@@ -20,6 +20,8 @@ async fn exchange(address: &str) {
     let mut incoming = server.behaviour().channels.new_control();
     #[cfg(feature = "evidence")]
     let mut evidence = incoming.accept(ai_native_p2p::evidence::SNAPSHOT).unwrap();
+    const STATUS: StreamProtocol = StreamProtocol::new("/example.org/job-status/1");
+    let mut status = incoming.accept(STATUS).unwrap();
     let mut caps = incoming.accept(CAPABILITIES).unwrap();
     let mut decisions = incoming.accept(DECISIONS).unwrap();
     assert!(incoming.accept(DECISIONS).is_err());
@@ -56,6 +58,13 @@ async fn exchange(address: &str) {
         assert_eq!(source, sender);
         let (source, mut recv) = decisions.next().await.unwrap();
         assert_eq!(source, sender);
+        let mut probe = control.open_stream(peer, STATUS).await.unwrap();
+        let (caller, mut handler) = status.next().await.unwrap();
+        assert_eq!(caller, sender);
+        write_frame(&mut probe, b"job-42").await.unwrap();
+        assert_eq!(read_frame(&mut handler).await.unwrap(), b"job-42");
+        write_frame(&mut handler, b"pending").await.unwrap();
+        assert_eq!(read_frame(&mut probe).await.unwrap(), b"pending");
         let profile = Profile::aap().unwrap();
         let doc = profile.describe().to_string();
         write_frame(&mut reply, doc.as_bytes()).await.unwrap();
