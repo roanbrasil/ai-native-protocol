@@ -16,3 +16,8 @@ ai-native-protocol = { path = ".." }
 
 [features]
 evidence = ["dep:ai-native-evidence"]
+relay = ["libp2p/relay", "libp2p/autonat", "libp2p/identify"]
+
+[[example]]
+name = "relay_lab"
+required-features = ["relay"]

@@ -1,5 +1,7 @@
 //! Optional asynchronous transport. Applications own and poll the swarm.
 pub mod capability;
+#[cfg(feature = "relay")]
+pub mod connectivity;
 #[cfg(feature = "evidence")]
 pub mod evidence;
 use libp2p::{
@@ -48,6 +50,25 @@ pub fn build_with_lan(
     options: Options,
     enable_mdns: bool,
 ) -> Result<Swarm<Network>, Box<dyn Error + Send + Sync>> {
+    let network = network(&key, options, enable_mdns)?;
+    Ok(SwarmBuilder::with_existing_identity(key)
+        .with_tokio()
+        .with_tcp(
+            tcp::Config::default().nodelay(true),
+            noise::Config::new,
+            yamux::Config::default,
+        )?
+        .with_quic()
+        .with_behaviour(|_| network)?
+        .with_swarm_config(|cfg| cfg.with_idle_connection_timeout(Duration::from_secs(60)))
+        .build())
+}
+
+fn network(
+    key: &identity::Keypair,
+    options: Options,
+    enable_mdns: bool,
+) -> Result<Network, Box<dyn Error + Send + Sync>> {
     let peer = key.public().to_peer_id();
     let gossip = if options.gossip {
         Some(gossipsub::Behaviour::new(
@@ -76,17 +97,7 @@ pub fn build_with_lan(
         gossip: gossip.into(),
         discovery: discovery.into(),
     };
-    Ok(SwarmBuilder::with_existing_identity(key)
-        .with_tokio()
-        .with_tcp(
-            tcp::Config::default().nodelay(true),
-            noise::Config::new,
-            yamux::Config::default,
-        )?
-        .with_quic()
-        .with_behaviour(|_| network)?
-        .with_swarm_config(|cfg| cfg.with_idle_connection_timeout(Duration::from_secs(60)))
-        .build())
+    Ok(network)
 }
 
 use futures::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
