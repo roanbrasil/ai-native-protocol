@@ -305,3 +305,4 @@ mod tests {
         assert!(p.pack(&["kafka-value@1"], r#"{"ref":"t-1"}"#).is_err());
     }
 }
+pub mod negotiation;
