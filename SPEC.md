@@ -116,3 +116,19 @@ To add a child, implement a local validator returning the thread, declare its pr
 - [IBM ContextForge](https://github.com/IBM/mcp-context-forge) illustrates gateway and registry integration. This experiment is narrower. It tests whether a portable decision survives a change of representation and still satisfies its parent and domain rules.
 
 This is a project draft. It makes no claim of novelty, external adoption or full conformance to any third-party protocol.
+
+## 7. Implementer checklist for AI Native Protocol 0.1.0
+
+The software release is 0.1.0. The parent wire identifier remains `ai-native/0.1`. An implementation claiming support for the AAP profile MUST use the exact identifiers in [aap.json](aap.json). A new software patch does not change the wire version by itself.
+
+| Input or condition | Required behavior |
+| --- | --- |
+| Sender offers an unknown binding followed by a supported one | Pick the first compatible offer after capability checks |
+| Either inherited capability is absent | Refuse negotiation, even if the child validator is installed |
+| Version is unknown or the adapter and manifest disagree | Reject before conversion |
+| Child thread differs from envelope thread | Reject on receipt |
+| A split vote claims consensus | Reject before emitting a record |
+| A valid disagreement passes through all four formats | Preserve the decision, including null winner and false verification |
+| Text representation conflicts with MCP structured content | Reject the entire result |
+
+The reference tests exercise a second, minimal child to check that parent requirements apply independently of the AAP tally. The child is a conformance example only. To compare this approach with other proposals, see the [research review](docs/RESEARCH.md).

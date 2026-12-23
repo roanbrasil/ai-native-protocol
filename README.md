@@ -2,6 +2,8 @@
 
 Carry an agent decision across tool results, agent messages and event streams without losing the votes behind it. The Rust CLI validates both sides of each conversion.
 
+[AI Native Protocol specification](SPEC.md) · [Research and related protocols](docs/RESEARCH.md) · [Example profile](aap.json)
+
 ## Try a split vote
 
 With Rust and Cargo installed, run these commands from the repository root.
