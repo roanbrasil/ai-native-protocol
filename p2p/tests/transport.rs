@@ -1,0 +1,151 @@
+use ai_native_p2p::{build, Options, StreamProtocol, CAPABILITIES, DECISIONS};
+use ai_native_p2p::{read_frame, write_frame};
+use ai_native_protocol::Profile;
+use futures::{AsyncReadExt, AsyncWriteExt, StreamExt};
+use libp2p::{identity::Keypair, swarm::SwarmEvent};
+use std::time::Duration;
+
+async fn exchange(address: &str) {
+    let mut server = build(
+        Keypair::generate_ed25519(),
+        Options {
+            gossip: true,
+            discovery: true,
+        },
+    )
+    .unwrap();
+    let mut client = build(Keypair::generate_ed25519(), Options::default()).unwrap();
+    let peer = *server.local_peer_id();
+    let sender = *client.local_peer_id();
+    let mut incoming = server.behaviour().channels.new_control();
+    let mut caps = incoming.accept(CAPABILITIES).unwrap();
+    let mut decisions = incoming.accept(DECISIONS).unwrap();
+    assert!(incoming.accept(DECISIONS).is_err());
+    let mut control = client.behaviour().channels.new_control();
+    server.listen_on(address.parse().unwrap()).unwrap();
+    let addr = loop {
+        if let SwarmEvent::NewListenAddr { address, .. } = server.select_next_some().await {
+            break address;
+        }
+    };
+    client
+        .dial(addr.with(libp2p::multiaddr::Protocol::P2p(peer)))
+        .unwrap();
+    let mut connections = 0;
+    let mut established = false;
+    while !established {
+        tokio::select! {
+            _=server.select_next_some()=>{},
+            event=client.select_next_some()=>if let SwarmEvent::ConnectionEstablished{peer_id,..}=event {
+                assert_eq!(peer_id,peer);
+                connections+=1;
+                established=true;
+            }
+        }
+    }
+    let work = async {
+        let mut c = control.clone();
+        let (a, b) = tokio::join!(
+            control.open_stream(peer, CAPABILITIES),
+            c.open_stream(peer, DECISIONS)
+        );
+        let (mut offer, mut send) = (a.unwrap(), b.unwrap());
+        let (source, mut reply) = caps.next().await.unwrap();
+        assert_eq!(source, sender);
+        let (source, mut recv) = decisions.next().await.unwrap();
+        assert_eq!(source, sender);
+        let profile = Profile::aap().unwrap();
+        let doc = profile.describe().to_string();
+        write_frame(&mut reply, doc.as_bytes()).await.unwrap();
+        let bytes = read_frame(&mut offer).await.unwrap();
+        let remote = std::str::from_utf8(&bytes).unwrap();
+        let payload = include_str!("../../examples/split.json");
+        let wire = profile.pack_for(remote, payload).unwrap();
+        let selected = profile.select_peer(remote).unwrap();
+        let binding = selected["binding"].as_str().unwrap();
+        assert!(control
+            .open_stream(peer, StreamProtocol::new("/unknown/1"))
+            .await
+            .is_err());
+        write_frame(&mut send, wire.as_bytes()).await.unwrap();
+        send.close().await.unwrap();
+        let body = String::from_utf8(read_frame(&mut recv).await.unwrap()).unwrap();
+        assert_eq!(body, wire);
+        assert!(profile
+            .unpack(binding, &body)
+            .unwrap()
+            .contains("needs_review"));
+        reply.write_all(b"ok").await.unwrap();
+        reply.flush().await.unwrap();
+        let mut ack = [0; 2];
+        offer.read_exact(&mut ack).await.unwrap();
+        assert_eq!(&ack, b"ok");
+    };
+    tokio::pin!(work);
+    loop {
+        tokio::select! {
+            _=&mut work=>break,
+            _=server.select_next_some()=>{},
+            event=client.select_next_some()=>if matches!(event,SwarmEvent::ConnectionEstablished{..}) {connections+=1}
+        }
+    }
+    assert_eq!(connections, 1);
+}
+
+#[tokio::test]
+async fn one_tcp_yamux_connection() {
+    tokio::time::timeout(Duration::from_secs(15), exchange("/ip4/127.0.0.1/tcp/0"))
+        .await
+        .unwrap();
+}
+#[tokio::test]
+async fn one_quic_connection() {
+    tokio::time::timeout(
+        Duration::from_secs(15),
+        exchange("/ip4/127.0.0.1/udp/0/quic-v1"),
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn signed_notice_and_dht_lookup() {
+    use ai_native_p2p::NetworkEvent;
+    use libp2p::{gossipsub, kad};
+    tokio::time::timeout(Duration::from_secs(15),async {
+        let options = Options{gossip:true,discovery:true};
+        let mut a=build(Keypair::generate_ed25519(),options).unwrap();
+        let mut b=build(Keypair::generate_ed25519(),options).unwrap();
+        let sender=*a.local_peer_id();
+        let receiver=*b.local_peer_id();
+        let topic=gossipsub::IdentTopic::new("test-capability");
+        b.behaviour_mut().gossip.as_mut().unwrap().subscribe(&topic).unwrap();
+        b.behaviour_mut().discovery.as_mut().unwrap().set_mode(Some(kad::Mode::Server));
+        b.listen_on("/ip4/127.0.0.1/udp/0/quic-v1".parse().unwrap()).unwrap();
+        let address=loop {
+            if let SwarmEvent::NewListenAddr{address,..}=b.select_next_some().await {break address}
+        };
+        let dht=a.behaviour_mut().discovery.as_mut().unwrap();
+        dht.add_address(&receiver,address);
+        let lookup=dht.get_closest_peers(receiver);
+        let (mut received,mut resolved)=(false,false);
+        while !(received && resolved) {
+            tokio::select! {
+                e=a.select_next_some()=>match e {
+                    SwarmEvent::Behaviour(NetworkEvent::Gossip(gossipsub::Event::Subscribed{peer_id,..})) if peer_id==receiver=>{
+                        a.behaviour_mut().gossip.as_mut().unwrap().publish(topic.clone(),b"ready").unwrap();
+                    },
+                    SwarmEvent::Behaviour(NetworkEvent::Discovery(kad::Event::OutboundQueryProgressed{id,result:kad::QueryResult::GetClosestPeers(Ok(result)),..})) if id==lookup=>{
+                        resolved=result.peers.iter().any(|p|p.peer_id==receiver);
+                    },
+                    _=>{}
+                },
+                e=b.select_next_some()=>if let SwarmEvent::Behaviour(NetworkEvent::Gossip(gossipsub::Event::Message{message,..}))=e {
+                    assert_eq!(message.source,Some(sender));
+                    assert_eq!(message.data,b"ready");
+                    received=true;
+                }
+            }
+        }
+    }).await.unwrap();
+}

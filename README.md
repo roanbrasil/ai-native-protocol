@@ -1,3 +1,5 @@
+<img src="assets/ai-native-protocol.png" width="112" alt="AI Native Protocol">
+
 # AI Native Protocol
 
 Carry an agent decision across tool results, agent messages and event streams without losing the votes behind it. The Rust CLI validates both sides of each conversion.
@@ -19,6 +21,10 @@ bin=target/debug/ai-native-protocol
 The two participants voted for different proposals. The output keeps `status` at `needs_review`, `winner` at `null` and `verified` at `false`. Change the sample status to `consensus` and the validator rejects it.
 
 The CLI works locally. It supports an MCP tool result, an A2A data part, a Kafka record value and a Chaski event payload. The host application handles network sessions and delivery.
+
+## Optional peer transport
+
+The [experimental Rust P2P library](p2p/README.md) carries decisions over multiplexed QUIC or TCP with Noise and Yamux. It has a separate Cargo manifest and leaves the CLI dependency set unchanged.
 
 Read the [specification](SPEC.md) and the [decision profile](aap.json). The release version is 0.1.0. The wire identifier stays `ai-native/0.1` for compatibility.
 
