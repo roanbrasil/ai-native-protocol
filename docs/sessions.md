@@ -90,7 +90,7 @@ Code 1 carries decisions, 2 snapshots, 3 fixed-price offers. See
 [service negotiation](SERVICE-OFFERS.md) before handling offers.
 Use one reader per stream and discard the session on framing errors.
 Reconnect negotiates again after transport loss with a finite retry budget.
-There is no durable cursor. Validate each snapshot, compare its run ID and
+The raw subscription has no durable cursor. Validate each snapshot, compare its run ID and
 previous event prefix, ignore exact duplicates and reject divergent histories.
 Never resend a command merely because a connection dropped.
 
@@ -121,3 +121,43 @@ Each step contains agent, model and task. This may invoke a real model.
 The optional handler test covers start, wait, approve, complete and cancel.
 It does not exercise browser authentication or an actual model.
 See [federation](federation.md) for capability lookup and service offers.
+
+## Recover live progress after a restart
+
+Python clients can keep an optional SQLite checkpoint per authenticated
+source and run ID. Build the Rust CLI first and set PYTHONPATH=sdk/python.
+Run the following inside an async function with the endpoint and verified
+TLS context from the discovery example. Use a persistent private directory.
+
+```python
+import os
+from anp_recovery import Checkpoints
+
+validator = os.path.join(os.getenv("CARGO_TARGET_DIR", "target"),
+                         "debug", "ai-native-protocol")
+cursor = Checkpoints("live-progress.db", validator)
+
+async def handle(snapshot, pending):
+    for event in pending:
+        print(snapshot["run"], event["seq"], event["kind"])
+
+await cursor.consume(peer, ctx, 42, "trusted-studio-A", handle, retries=3)
+```
+
+Bind the source label to a verified identity and stream in your configuration.
+Do not use a label supplied by an event. Use one active consumer per source.
+On restart point the client at the same database. The provider must resend
+a full snapshot. Each snapshot is checked with the Rust CLI. Exact duplicates
+and older matching prefixes are skipped. Changed agent lists or conflicting
+events fail the subscription without advancing progress. Handler exceptions
+propagate so the host can restart or investigate.
+
+The checkpoint advances after the handler returns. A crash between an
+external effect and the SQLite commit can repeat work. Deduplicate effects
+using source, run and sequence. This stores complete snapshots until the
+operator removes them. Plan retention accordingly. This is application-level
+recovery, with a validator subprocess per check. It does not restore a TLS
+connection or replay approvals.
+
+Run `PYTHONPATH=sdk/python python3 sdk/tests/recovery.py` to simulate a
+failed handler and a restart with a fresh consumer on the same database.

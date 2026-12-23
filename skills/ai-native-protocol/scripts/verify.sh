@@ -13,4 +13,5 @@ if [[ "${ANP_ALL_SDKS:-0}" == 1 ]]; then
   bash tools/sdk-check.sh
 else
   PYTHONPATH=sdk/python python3 -B sdk/tests/sessions.py
+  PYTHONPATH=sdk/python python3 -B sdk/tests/recovery.py
 fi

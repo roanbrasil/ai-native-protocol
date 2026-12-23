@@ -8,6 +8,8 @@ Carry decisions, live agent runs and service offers across tool results, agent m
 
 ## Start with the common interface
 
+[Decentralized provider verification](p2p/README.md#verify-decentralized-capability-discovery) · [Restart recovery](docs/sessions.md#recover-live-progress-after-a-restart)
+
 [Discover providers and negotiate service quotes](docs/federation.md)
 
 [Connect two agents, use Agent Live Studio and automate checks with the Codex skill](docs/sessions.md).
