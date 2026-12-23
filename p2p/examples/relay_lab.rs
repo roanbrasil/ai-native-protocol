@@ -60,7 +60,12 @@ async fn hub() {
     }
 }
 
-async fn provider(relay_addr: Multiaddr, hub: PeerId, local: Multiaddr) {
+async fn provider(
+    relay_addr: Multiaddr,
+    hub: PeerId,
+    local: Multiaddr,
+    external: Option<Multiaddr>,
+) {
     let mut s = connectivity::build(Keypair::generate_ed25519(), Options::default(), true).unwrap();
     let mut incoming = s
         .behaviour()
@@ -103,7 +108,9 @@ async fn provider(relay_addr: Multiaddr, hub: PeerId, local: Multiaddr) {
                     .as_mut()
                     .unwrap()
                     .on_swarm_event(FromSwarm::NewExternalAddrCandidate(
-                        NewExternalAddrCandidate { addr: &address },
+                        NewExternalAddrCandidate {
+                            addr: external.as_ref().unwrap_or(&address),
+                        },
                     ));
             }
             SwarmEvent::NewListenAddr { address, .. }
@@ -117,8 +124,16 @@ async fn provider(relay_addr: Multiaddr, hub: PeerId, local: Multiaddr) {
                 if !matches!(report.tested_addr.iter().nth(1), Some(Protocol::Tcp(4041))) {
                     continue;
                 }
-                assert!(report.result.is_ok());
-                println!("autonat reachable_from_hub");
+                if let Some(candidate) = &external {
+                    if report.tested_addr != *candidate {
+                        continue;
+                    }
+                    assert!(report.result.is_err());
+                    println!("autonat inbound_failed");
+                } else {
+                    assert!(report.result.is_ok());
+                    println!("autonat reachable_from_hub");
+                }
                 tested = true;
             }
             SwarmEvent::ListenerClosed { .. } => panic!("listener closed"),
@@ -159,7 +174,13 @@ async fn main() {
     let hub = a[3].parse().unwrap();
     let direct: Multiaddr = a[4].parse().unwrap();
     if a[1] == "provider" {
-        return provider(relay_addr, hub, direct).await;
+        return provider(
+            relay_addr,
+            hub,
+            direct,
+            a.get(5).map(|v| v.parse().unwrap()),
+        )
+        .await;
     }
     let target = a[5].parse().unwrap();
     let key = Keypair::generate_ed25519();

@@ -29,3 +29,29 @@ See [the executable example](examples/relay_lab.rs) and [the client API](src/con
 - Dial deadlines precede application traffic. Do not automatically retry a submitted operation when a connection drops. Reconcile its receipt first. Bound simultaneous sessions at the host level because connection limits are per swarm.
 
 The lab tests isolated bridges on one machine. Carrier NAT, geographically separate hosts, address churn and long-lived reservation renewal require separate deployment tests.
+
+## Two independent NAT gateways on Linux
+
+Run `bash tools/nat-lab.sh` as an ordinary user with unprivileged user and
+network namespaces, util-linux, procps, iproute2, nftables and kernel NAT
+support. The script fails if isolation is unavailable. It creates no host
+interfaces, routes or firewall rules. All five namespaces are temporary.
+
+```text
+provider -- NAT A -- relay / AutoNAT server -- NAT B -- client
+10.1.0.2    192.0.1.2                  192.0.2.2      10.2.0.2
+```
+
+The relay also routes between the two WAN segments. Each gateway translates
+outbound connections and refuses inbound TCP on 4041. The provider requests
+an AutoNAT check of its gateway address. Before the client starts, the lab
+requires both a failed probe and a matching firewall counter. The client
+then attempts direct access twice with a fresh swarm each time, retains its
+identity and verifies the provider capability document over each fallback
+circuit. Both NAT counters must show actual translation. The same circuit
+limits as the bridge lab apply, with a 75 second overall network deadline.
+
+This checks reconnection after controlled disconnects. It does not simulate
+a relay crash, test carrier equipment or establish availability across
+physical sites. An unsuccessful probe alone cannot identify the cause of
+an inbound failure outside this controlled setup.
