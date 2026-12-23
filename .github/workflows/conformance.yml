@@ -12,11 +12,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [core, evidence, p2p, combined]
+        package: [core, evidence, p2p, combined, browser]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install browser test driver
+        if: matrix.package == 'browser'
+        run: python3 -m pip install playwright==1.63.0
       - name: Run locked conformance checks
         run: bash tools/conformance.sh "${{ matrix.package }}"
       - name: Check Rust against go-libp2p
