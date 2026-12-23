@@ -19,3 +19,6 @@ jobs:
           persist-credentials: false
       - name: Run locked conformance checks
         run: bash tools/conformance.sh "${{ matrix.package }}"
+      - name: Check Rust against go-libp2p
+        if: matrix.package == 'p2p'
+        run: bash tools/interop.sh
