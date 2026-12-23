@@ -38,3 +38,17 @@ After the fix all 40,000 measured echo exchanges completed and matched their req
 | TCP/Yamux | 65536 | 562.6 | 1000.2 | 2171.0 | 5071.4 |
 | QUIC | 64 | 1711.7 | 5202.3 | 8993.0 | 14851.3 |
 | QUIC | 65536 | 1887.6 | 6584.3 | 11295.1 | 18818.3 |
+
+## Native architecture runs
+
+The Transport load workflow builds the Rust client in release mode and the independent Go peer on separate x86-64 and ARM64 Linux runners. It verifies uname, prints compiler versions and writes results to the job summary. Run it manually or on changes to this lab. No Raspberry Pi, emulator, external service or storage benchmark is involved.
+
+To reproduce on a Linux test host with iproute2, netem, unshare, runuser and permission to create network namespaces, build the two executables first. Run as a regular user with noninteractive sudo available for isolated network setup.
+
+```sh
+(cd interop/go && go build -mod=readonly -o /tmp/anp-peer .)
+cargo build --locked --release --manifest-path p2p/Cargo.toml --example interop
+bash tools/native-load.sh /tmp/anp-peer "${CARGO_TARGET_DIR:-p2p/target}/release/examples/interop"
+```
+
+Each run uses a fresh loopback-only network namespace. The second run adds a nominal 1 ms per direction and 0.05% random packet loss at the loopback interface. Inspect the reported drop counters. Each stream measures 2000 requests after warmup. Packet loss varies, and 2000 samples give a noisy P99.9. Treat this as a correctness and measurement exercise. Shared runner results do not establish hardware superiority or an enterprise latency SLO.

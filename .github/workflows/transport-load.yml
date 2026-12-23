@@ -1,0 +1,35 @@
+name: Transport load
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/transport-load.yml'
+      - 'interop/**'
+      - 'tools/native-load.sh'
+      - 'p2p/examples/interop.rs'
+permissions:
+  contents: read
+jobs:
+  echo:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check native architecture and build fixtures
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          rustc -Vv
+          (cd interop/go && go version && go mod verify && go build -mod=readonly -o "$RUNNER_TEMP/anp-peer" .)
+          cargo build --release --locked --manifest-path p2p/Cargo.toml --example interop
+      - name: Compare direct and impaired loopback
+        run: bash tools/native-load.sh "$RUNNER_TEMP/anp-peer" p2p/target/release/examples/interop
