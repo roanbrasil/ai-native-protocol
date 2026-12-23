@@ -3,21 +3,45 @@ use crate::{Result, LIMIT};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-#[derive(Deserialize)]
+// Field order matches the sorted MessagePack map representation.
+#[derive(Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 struct Run {
+    agents: Vec<String>,
+    events: Vec<MapEvent>,
     protocol: String,
     run: String,
-    agents: Vec<String>,
-    events: Vec<Event>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 struct Event {
+    kind: String,
+    ms: u64,
     seq: usize,
     step: usize,
-    ms: u64,
-    kind: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(transparent)]
+struct MapEvent(Event);
+// Serde structs also accept positional arrays. Require objects in one pass.
+impl<'de> Deserialize<'de> for MapEvent {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = MapEvent;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("an event map")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                map: A,
+            ) -> std::result::Result<MapEvent, A::Error> {
+                Event::deserialize(serde::de::value::MapAccessDeserializer::new(map)).map(MapEvent)
+            }
+        }
+        d.deserialize_map(Visitor)
+    }
 }
 fn identifier(s: &str) -> bool {
     (1..=64).contains(&s.len())
@@ -40,14 +64,10 @@ fn validate(input: &str) -> Result<(Run, usize, &'static str, u64)> {
     if !input.trim_start().starts_with('{') {
         return Err("invalid_run");
     }
-    let raw: Value = serde_json::from_str(input).map_err(|_| "invalid_run")?;
-    if !raw["events"]
-        .as_array()
-        .is_some_and(|events| events.iter().all(Value::is_object))
-    {
-        return Err("invalid_run");
-    }
     let r: Run = serde_json::from_str(input).map_err(|_| "invalid_run")?;
+    validate_run(r)
+}
+fn validate_run(r: Run) -> Result<(Run, usize, &'static str, u64)> {
     if r.protocol != "ai-native/live/0.1"
         || !identifier(&r.run)
         || !(1..=6).contains(&r.agents.len())
@@ -57,7 +77,7 @@ fn validate(input: &str) -> Result<(Run, usize, &'static str, u64)> {
         return Err("invalid_run");
     }
     let (mut state, mut step, mut ms) = ("new", 0, 0);
-    for (i, e) in r.events.iter().enumerate() {
+    for (i, MapEvent(e)) in r.events.iter().enumerate() {
         if e.seq != i + 1 || e.ms < ms || e.ms > 9_007_199_254_740_991 {
             return Err("invalid_order");
         }
@@ -82,6 +102,29 @@ fn validate(input: &str) -> Result<(Run, usize, &'static str, u64)> {
     Ok((r, step, state, ms))
 }
 
+#[cfg(feature = "compact")]
+pub(crate) fn pack(input: &str) -> Result<Vec<u8>> {
+    let (r, ..) = validate(input)?;
+    rmp_serde::to_vec_named(&r).map_err(|_| "invalid_messagepack")
+}
+#[cfg(feature = "compact")]
+pub(crate) fn unpack(bytes: &[u8]) -> Result<String> {
+    let mut decoder = rmp_serde::Deserializer::from_read_ref(bytes);
+    decoder.set_max_depth(32);
+    let r = Run::deserialize(&mut decoder).map_err(|_| "invalid_messagepack")?;
+    let (r, ..) = validate_run(r)?;
+    if rmp_serde::to_vec_named(&r).map_err(|_| "invalid_messagepack")? != bytes {
+        return Err("noncanonical_messagepack");
+    }
+    serde_json::to_string(&r).map_err(|_| "invalid_run")
+}
+#[test]
+fn event_arrays_rejected() {
+    assert!(inspect(
+        r#"{"protocol":"ai-native/live/0.1","run":"a","agents":["a"],"events":[["started",0,1,0]]}"#
+    )
+    .is_err())
+}
 #[test]
 fn handoffs() {
     let valid = include_str!("../examples/live.json");

@@ -89,3 +89,7 @@ Validate a run exported by AIDE or another orchestrator with
 `cargo run --locked -- inspect-run < examples/live.json`. The optional
 [run snapshot](docs/live.md) supports progress, tool activity, approval
 checkpoints, failures and cancellation. It requires no Studio installation.
+
+### Compact streams and scheduling
+
+[Try MessagePack, LZ4, Zstandard and weighted scheduling](docs/compact.md). Compare queue delay and per-record validation latency over QUIC and TCP/Yamux. The optional Rust feature keeps existing JSON and binary v1 defaults.

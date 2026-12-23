@@ -179,3 +179,7 @@ change. The stream identifier alone grants no authorization.
 [Binary streams version 1](docs/binary.md) specify a negotiated, bounded
 16-byte envelope over individual libp2p substreams. Hosts must select the
 new stream ID explicitly. Existing JSON binding negotiation remains unchanged.
+
+## Experimental compact streams
+
+[Version 2 framing and negotiation](docs/compact.md) require dedicated stream identifiers. Version 1 peers retain the existing contract.

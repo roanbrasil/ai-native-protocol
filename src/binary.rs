@@ -180,3 +180,6 @@ impl Codec<'_> {
         Ok(data)
     }
 }
+
+#[cfg(feature = "compact")]
+pub mod compact;

@@ -103,6 +103,29 @@ fn binary(args: &[String]) -> Result<String, &'static str> {
         .position(|s| s == name)
         .ok_or("unsupported_profile")? as u8
         + 1;
+    #[cfg(feature = "compact")]
+    if matches!(policy.as_str(), "auto" | "packed" | "json2") {
+        use ai_native_protocol::binary::compact::Policy;
+        let formats = match policy.as_str() {
+            "auto" => Policy::AUTO,
+            "packed" => Policy::PACKED,
+            _ => Policy::default(),
+        };
+        if op == "hello" && rest.is_empty() {
+            return registry.propose(code, formats);
+        }
+        let [path, id] = rest else {
+            return Err("missing_peer_or_channel");
+        };
+        let channel = id.parse().map_err(|_| "invalid_channel")?;
+        let session = registry.compact(code, formats, &peer(path)?)?;
+        return transform(
+            op,
+            channel,
+            |id, data| session.encode(id, data),
+            |id, frame| session.decode(id, frame),
+        );
+    }
     let compress = match policy.as_str() {
         "plain" => false,
         "zlib" => true,
@@ -116,14 +139,31 @@ fn binary(args: &[String]) -> Result<String, &'static str> {
     };
     let channel = id.parse().map_err(|_| "invalid_channel")?;
     let session = registry.negotiate(code, compress, &peer(path)?)?;
+    transform(
+        op,
+        channel,
+        |id, data| session.encode(id, data),
+        |id, frame| session.decode(id, frame),
+    )
+}
+
+fn transform(
+    op: &str,
+    channel: u32,
+    encode: impl for<'a> Fn(
+        u32,
+        &'a str,
+    ) -> ai_native_protocol::Result<ai_native_protocol::binary::Frame<'a>>,
+    decode: impl for<'a> Fn(u32, &'a [u8]) -> ai_native_protocol::Result<std::borrow::Cow<'a, str>>,
+) -> Result<String, &'static str> {
     let mut data = Vec::new();
     io::stdin()
         .take((LIMIT + 1) as u64)
         .read_to_end(&mut data)
         .map_err(|_| "invalid_input")?;
-    match op.as_str() {
+    match op {
         "pack" => {
-            let frame = session.encode(
+            let frame = encode(
                 channel,
                 std::str::from_utf8(&data).map_err(|_| "invalid_utf8")?,
             )?;
@@ -134,7 +174,7 @@ fn binary(args: &[String]) -> Result<String, &'static str> {
                 .map_err(|_| "output_failed")?;
             Ok(String::new())
         }
-        "unpack" => Ok(session.decode(channel, &data)?.into_owned()),
+        "unpack" => Ok(decode(channel, &data)?.into_owned()),
         _ => Err("invalid_binary_command"),
     }
 }

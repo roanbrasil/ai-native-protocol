@@ -6,6 +6,9 @@ on:
       - '.github/workflows/transport-load.yml'
       - 'interop/**'
       - 'src/binary.rs'
+      - 'src/binary/**'
+      - 'p2p/examples/latency.rs'
+      - 'p2p/src/scheduler.rs'
       - 'p2p/src/binary.rs'
       - 'p2p/examples/multiplex.rs'
       - 'tools/native-load.sh'
@@ -40,3 +43,7 @@ jobs:
         run: |
           set -eo pipefail
           cargo run --locked --release --manifest-path p2p/Cargo.toml --example multiplex -- 500000 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Profile queue and validated ACK latency
+        run: |
+          set -eo pipefail
+          cargo run --locked --release --manifest-path p2p/Cargo.toml --features compact --example latency -- 10000 | tee -a "$GITHUB_STEP_SUMMARY"

@@ -160,5 +160,6 @@ mod tests {
 pub mod access;
 pub mod admission;
 pub mod ranking;
+pub mod scheduler;
 #[cfg(feature = "evidence")]
 pub mod witness;
