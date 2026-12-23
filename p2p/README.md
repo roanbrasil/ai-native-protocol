@@ -58,3 +58,22 @@ and DHT mode. The test uses a known seed. Production deployment would also
 require authorization, resource limits, operational monitoring and testing
 outside loopback. The transport provides no persistent delivery receipts,
 replay, consensus, semantic search or HTTP/3 browser transport.
+
+## Locate providers by profile and operation
+
+Use `capability::capability_key("ayllu/aap/0.1", "debate.decision")` for
+an exact lookup. Each component uses its original UTF-8 bytes with a one-byte
+length, following the prefix `/ai-native/capability/0.1/`. No normalization,
+translation or approximate matching occurs. Both fields must be nonblank,
+contain no control characters and fit in 255 bytes. Keys reveal their contents
+to participants, so use public identifiers only.
+
+Enable discovery, add a known seed to Kademlia and poll the swarm. The provider
+calls `start_providing(key.clone())`. After publication the requester calls
+`get_providers(key)` and collects matching query events. Treat the returned
+peer IDs as candidates. Verify permission and negotiate the current capability
+document before sending decisions. Calling `stop_providing` stops republication.
+Remote records may persist until expiry.
+
+The `discover_provider_through_a_seed` test connects three independent
+loopback swarms. Only the seed address is provided to the requester.

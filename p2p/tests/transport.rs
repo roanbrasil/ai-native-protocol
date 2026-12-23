@@ -149,3 +149,45 @@ async fn signed_notice_and_dht_lookup() {
         }
     }).await.unwrap();
 }
+
+#[tokio::test]
+async fn discover_provider_through_a_seed() {
+    use ai_native_p2p::{capability::capability_key, Network, NetworkEvent};
+    use libp2p::{kad, Multiaddr, Swarm};
+    async fn listen(node: &mut Swarm<Network>) -> Multiaddr {
+        node.listen_on("/ip4/127.0.0.1/udp/0/quic-v1".parse().unwrap())
+            .unwrap();
+        loop {
+            if let SwarmEvent::NewListenAddr { address, .. } = node.select_next_some().await {
+                node.add_external_address(address.clone());
+                return address;
+            }
+        }
+    }
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let make = || build(Keypair::generate_ed25519(), Options{ discovery:true, gossip:false }).unwrap();
+        let (mut seed,mut agent,mut client)=(make(),make(),make());
+        seed.behaviour_mut().discovery.as_mut().unwrap().set_mode(Some(kad::Mode::Server));
+        let seed_addr=listen(&mut seed).await;
+        listen(&mut agent).await;
+        let provider=*agent.local_peer_id();
+        let doc=Profile::aap().unwrap().describe();
+        let key=capability_key(doc["profile"].as_str().unwrap(),doc["operation"].as_str().unwrap()).unwrap();
+        for node in [&mut agent,&mut client] {
+            node.behaviour_mut().discovery.as_mut().unwrap().add_address(seed.local_peer_id(),seed_addr.clone());
+        }
+        let publish=agent.behaviour_mut().discovery.as_mut().unwrap().start_providing(key.clone()).unwrap();
+        let mut lookup=None;
+        loop {
+            tokio::select! {
+                _=seed.select_next_some()=>{},
+                event=agent.select_next_some()=>if let SwarmEvent::Behaviour(NetworkEvent::Discovery(kad::Event::OutboundQueryProgressed{id,result:kad::QueryResult::StartProviding(Ok(_)),..}))=event {
+                    if id==publish {lookup=Some(client.behaviour_mut().discovery.as_mut().unwrap().get_providers(key.clone()));}
+                },
+                event=client.select_next_some()=>if let SwarmEvent::Behaviour(NetworkEvent::Discovery(kad::Event::OutboundQueryProgressed{id,result:kad::QueryResult::GetProviders(Ok(kad::GetProvidersOk::FoundProviders{providers,..})),..}))=event {
+                    if Some(id)==lookup && providers.contains(&provider) {break;}
+                }
+            }
+        }
+    }).await.unwrap();
+}
