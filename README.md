@@ -74,3 +74,5 @@ For local AMD64 and ARM64 images of the stateless CLI and Kubernetes Job example
 [Run the asynchronous service offer example](docs/SERVICE-OFFERS.md) to replay a fixed-price acceptance and cancellation.
 
 [Connect across private networks](p2p/RELAY.md) with the optional Circuit Relay v2 client and run the isolated two-network lab.
+
+[Try browser-to-Rust WebTransport over HTTP/3](browser/README.md) with Chrome and a local ephemeral certificate.
