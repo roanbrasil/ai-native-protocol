@@ -6,7 +6,7 @@ case "$1" in
   core) manifest=Cargo.toml ;;
   evidence) manifest=evidence/Cargo.toml ;;
   p2p) manifest=p2p/Cargo.toml ;;
-  combined) manifest=p2p/Cargo.toml; flags+=(--features evidence) ;;
+  combined) manifest=p2p/Cargo.toml; flags+=(--all-features) ;;
   *) echo 'Expected core, evidence, p2p or combined' >&2; exit 2 ;;
 esac
 cargo fmt --check --manifest-path "$manifest"
