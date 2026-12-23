@@ -149,3 +149,21 @@ Start with access::Policy::default() and call replace with trusted (PeerId, Stre
 Replacement invalidates every existing grant. Reloading the same list also requires fresh authorization. For rotation, install the new peer ID, switch clients and remove the old ID. For emergency revocation, replace immediately, cancel handlers and disconnect the old peer. Grants cannot retract bytes already sent or cancel a blocking host operation. Raw swarm access requires the host to apply this policy on each path.
 
 Audit policy revision, protocol, time, decision and a local opaque peer alias. Exclude decision bytes, raw identities, private material and network addresses. Restrict access to the separate alias mapping.
+
+## Discovery and overload
+
+The default builder leaves mDNS off. Use build_with_lan with an explicit true only on a trusted multicast network. It may advertise addresses on multiple interfaces. Enforce interface boundaries in the host network namespace. Handle LAN discovery and expiry events as hints. Never grant access based on discovery.
+
+GossipSub uses signed messages with the pinned library's default protocol negotiation, including /meshsub/1.1.0. The topic /ai-native/notices/0.1 carries an eight-byte big-endian Unix expiry in seconds and a capability_key. Only feed strict verified messages from authorized publishers to Notices. It accepts up to 1024 live issuer/key pairs with a maximum remaining lifetime of 60 seconds. Duplicate or older expiries are ignored. Keep clocks synchronized. Notices are ephemeral.
+
+Publish the same exact key to Kademlia. After a provider lookup, check local trust, call live_offer with a finite deadline and pass the returned document to Profile::select_peer before packing a decision. Removing an advertisement stops renewal. Stale cached providers can remain. Withdraw the live handler too. Ignore timed out or incompatible offers. See discover_provider_through_a_seed in tests/transport.rs.
+
+The swarm limits established connections to 128 overall and two per peer, with 32 pending in each direction. Share one Admission instance per application. Reserve maximum outstanding buffer bytes before spawning each stream task, keep its permit until buffers drop and reject WouldBlock without queuing. Apply a deadline to the entire task and drop its stream on cancellation. Allocate lanes by trusted protocol policy.
+
+| Lane | Streams per peer | Total reservation |
+|---|---:|---:|
+| Control | 4 | 1 MiB |
+| Tokens | 8 | 4 MiB |
+| Bulk | 2 | 16 MiB |
+
+Separate reservations preserve control capacity under bulk pressure. They do not guarantee FIFO service within a lane or bound transport internals, decoded object memory or host code bypassing admission. Each wire frame remains capped at 64 KiB.

@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 ai-native-evidence = { path = "../evidence", optional = true }
-libp2p = { version = "0.56", default-features = false, features = ["tokio","tcp","noise","yamux","quic","kad","gossipsub","macros"] }
+libp2p = { version = "0.56", default-features = false, features = ["tokio","mdns","tcp","noise","yamux","quic","kad","gossipsub","macros"] }
 libp2p-stream = "=0.4.0-alpha"
 futures = "0.3"
 tokio = {version="1",features=["macros","rt-multi-thread","time","sync"]}

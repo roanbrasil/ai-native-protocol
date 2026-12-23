@@ -26,6 +26,8 @@ mod behaviour {
     use super::*;
     #[derive(NetworkBehaviour)]
     pub struct Network {
+        pub limits: libp2p::connection_limits::Behaviour,
+        pub lan: Toggle<libp2p::mdns::tokio::Behaviour>,
         pub gossip: Toggle<gossipsub::Behaviour>,
         pub discovery: Toggle<kad::Behaviour<kad::store::MemoryStore>>,
         pub channels: libp2p_stream::Behaviour,
@@ -37,6 +39,14 @@ pub use behaviour::{Network, NetworkEvent};
 pub fn build(
     key: identity::Keypair,
     options: Options,
+) -> Result<Swarm<Network>, Box<dyn Error + Send + Sync>> {
+    build_with_lan(key, options, false)
+}
+
+pub fn build_with_lan(
+    key: identity::Keypair,
+    options: Options,
+    enable_mdns: bool,
 ) -> Result<Swarm<Network>, Box<dyn Error + Send + Sync>> {
     let peer = key.public().to_peer_id();
     let gossip = if options.gossip {
@@ -51,6 +61,17 @@ pub fn build(
         .discovery
         .then(|| kad::Behaviour::new(peer, kad::store::MemoryStore::new(peer)));
     let network = Network {
+        limits: libp2p::connection_limits::Behaviour::new(
+            libp2p::connection_limits::ConnectionLimits::default()
+                .with_max_established(Some(128))
+                .with_max_established_per_peer(Some(2))
+                .with_max_pending_incoming(Some(32))
+                .with_max_pending_outgoing(Some(32)),
+        ),
+        lan: enable_mdns
+            .then(|| libp2p::mdns::tokio::Behaviour::new(Default::default(), peer))
+            .transpose()?
+            .into(),
         channels: libp2p_stream::Behaviour::new(),
         gossip: gossip.into(),
         discovery: discovery.into(),
@@ -123,5 +144,6 @@ mod tests {
 }
 
 pub mod access;
+pub mod admission;
 #[cfg(feature = "evidence")]
 pub mod witness;
