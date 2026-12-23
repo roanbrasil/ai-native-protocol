@@ -83,7 +83,7 @@ mutual TLS is enabled. Profile 2 uses channel 42 in these examples.
 
 Java sessions use Jackson via sdk/java/pom.xml. TypeScript sessions import
 sdk/typescript/session.ts. Python hosts the optional federated
-directory and service negotiation API. [TypeScript buyers](../docs/federation.md#typescript-buyer-on-node) can query and accept offers on the same control port.
+directory and service negotiation API. [TypeScript, Go and Java buyers](../docs/federation.md) can query and accept offers on the same control port.
 
 ## Cross-language verification
 

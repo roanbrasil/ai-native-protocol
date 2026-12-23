@@ -37,11 +37,17 @@ class Market(unittest.IsolatedAsyncioTestCase):
                 server = await stack.enter_async_context(await provider.listen("127.0.0.1",0,tls))
                 peers[name] = Peer("127.0.0.1", server.sockets[0].getsockname()[1], fingerprint)
                 providers[name], servers[name] = provider, server
+            clients = []
             if module := os.getenv("ANP_MARKET_JS"):
+                clients.append(["node", "sdk/tests/market-check.cjs", module])
+            if binary := os.getenv("ANP_MARKET_GO"):
+                clients.append([binary])
+            if cp := os.getenv("ANP_MARKET_JAVA"):
+                clients.append(["java", "-cp", cp, "MarketCheck"])
+            for count, cmd in enumerate(clients, 1):
                 north = peers["north"]
                 process = await asyncio.create_subprocess_exec(
-                    "node", "sdk/tests/market-check.cjs", module, cert, key, root/"north.pem",
-                    str(north.port), north.fingerprint)
+                    *cmd, cert, key, root/"north.pem", str(north.port), north.fingerprint)
                 try:
                     self.assertEqual(await asyncio.wait_for(process.wait(), 20), 0)
                 finally:
@@ -49,7 +55,8 @@ class Market(unittest.IsolatedAsyncioTestCase):
                         process.kill()
                         await process.wait()
                 self.assertEqual(providers["north"].db.execute(
-                    "SELECT sum(accepted) FROM quotes").fetchone(), (1,))
+                    "SELECT sum(accepted) FROM quotes").fetchone(), (count,))
+                print(Path(cmd[0]).name, "market receipt verified")
             directory = Directory(peers,ctx)
             self.assertEqual(await directory.refresh(), [])
             self.assertEqual(directory.find("java",5), [(3,"south"),(5,"north")])

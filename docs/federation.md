@@ -143,3 +143,63 @@ requestReview().catch(console.error);
 Concurrent refreshes share a promise. Acceptance requires an explicit call.
 The returned string is the accepted offer ID. Run `bash tools/sdk-check.sh`
 to verify the Node buyer against the Python server using temporary certificates.
+
+## Go and Java buyers
+
+Use the same provider, dedicated buyer certificate and server fingerprint
+described above. Both clients query up to 64 peers concurrently on each
+lookup. Results contain matching providers sorted by price then name, and a
+separate list of unavailable providers. An empty match list with failures
+does not establish that a service is unavailable everywhere. Query again
+before selecting a provider after a long delay.
+
+### Go 1.18+
+
+See the [runnable buyer](../sdk/go/cmd/marketcheck/main.go) for certificate
+loading. Import the Go module as an. Set cfg.RootCAs and cfg.Certificates
+on a verified tls.Config. Inside a function returning error, use a unique
+requestID per negotiation and a caller-controlled context.
+
+```go
+p := an.Provider{Name:"north", Address:"agent.example.org:9444",
+    Fingerprint:os.Getenv("PROVIDER_SHA256"), TLS:cfg}
+matches, failed, err := an.FindProviders(ctx, []an.Provider{p}, "java.review", 10)
+if err != nil { return err }
+if len(matches) == 0 { return fmt.Errorf("no match, failed providers %v", failed) }
+offer, err := p.Quote(ctx, requestID, "java.review", matches[0].Price)
+if err != nil { return err }
+fmt.Println(offer.ID, offer.Price)
+// After authorization and storage of the exact offer:
+// receipt, err := p.Accept(ctx, offer, matches[0].Price)
+return nil
+```
+
+### Java 17+
+
+Use the [Java buyer example](../sdk/tests/MarketCheck.java) for TLS setup.
+Provide an SSLContext with client keys and server trust configured.
+The caller owns the executor. Keep it running until all futures complete.
+The example waits on the caller thread. For asynchronous applications
+compose futures with thenCompose instead of joining from the I/O pool.
+
+```java
+var pool = Executors.newFixedThreadPool(4);
+try {
+    var p = new AnpMarket("north", "agent.example.org", 9444,
+        System.getenv("PROVIDER_SHA256"), tls, pool);
+    var result = AnpMarket.find(List.of(p), "java.review", 10).join();
+    if (result.matches().isEmpty()) throw new IllegalStateException("No match");
+    long price = result.matches().get(0).price();
+    var offer = p.quote(UUID.randomUUID().toString(), "java.review", price).join();
+    System.out.println(offer.id());
+    // After authorization and storage of the exact offer:
+    // String receipt = p.accept(offer, price).join();
+} finally {
+    pool.shutdown();
+}
+```
+
+Both clients return the accepted offer ID. Never automatically accept a
+replacement quote after a timeout. Run `bash tools/sdk-check.sh` to exercise
+Node, Go and Java buyers against one Python provider and check the number
+of accepted database records after concurrent retries.
