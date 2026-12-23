@@ -1,4 +1,5 @@
 //! Optional asynchronous transport. Applications own and poll the swarm.
+pub mod binary;
 pub mod capability;
 #[cfg(feature = "relay")]
 pub mod connectivity;

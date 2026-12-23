@@ -37,6 +37,9 @@ fn pipe(profile: &Profile, path: &str) -> Result<String, &'static str> {
 
 fn run() -> Result<String, &'static str> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|v| v == "binary") {
+        return binary(&args[1..]);
+    }
     if args.as_slice() == ["--version"] {
         println!("ai-native-protocol {}", env!("CARGO_PKG_VERSION"));
         return Ok(String::new());
@@ -86,5 +89,52 @@ fn main() {
             eprintln!("{e}");
             std::process::exit(1)
         }
+    }
+}
+
+fn binary(args: &[String]) -> Result<String, &'static str> {
+    use ai_native_protocol::{binary::Registry, PROFILES};
+    let [op, name, policy, rest @ ..] = args else {
+        return Err("usage: binary hello|pack|unpack PROFILE plain|zlib [PEER_FILE CHANNEL]");
+    };
+    let registry = Registry::standard()?;
+    let code = PROFILES
+        .iter()
+        .position(|s| s == name)
+        .ok_or("unsupported_profile")? as u8
+        + 1;
+    let compress = match policy.as_str() {
+        "plain" => false,
+        "zlib" => true,
+        _ => return Err("unsupported_compression"),
+    };
+    if op == "hello" && rest.is_empty() {
+        return registry.advertise(code, compress);
+    }
+    let [path, id] = rest else {
+        return Err("missing_peer_or_channel");
+    };
+    let channel = id.parse().map_err(|_| "invalid_channel")?;
+    let session = registry.negotiate(code, compress, &peer(path)?)?;
+    let mut data = Vec::new();
+    io::stdin()
+        .take((LIMIT + 1) as u64)
+        .read_to_end(&mut data)
+        .map_err(|_| "invalid_input")?;
+    match op.as_str() {
+        "pack" => {
+            let frame = session.encode(
+                channel,
+                std::str::from_utf8(&data).map_err(|_| "invalid_utf8")?,
+            )?;
+            let mut out = io::stdout().lock();
+            out.write_all(&frame.header)
+                .and_then(|_| out.write_all(&frame.body))
+                .and_then(|_| out.flush())
+                .map_err(|_| "output_failed")?;
+            Ok(String::new())
+        }
+        "unpack" => Ok(session.decode(channel, &data)?.into_owned()),
+        _ => Err("invalid_binary_command"),
     }
 }

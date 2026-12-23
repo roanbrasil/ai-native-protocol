@@ -4,6 +4,7 @@ mod discovery;
 mod profiles;
 pub use discovery::Session;
 pub use profiles::PROFILES;
+pub mod binary;
 pub mod live;
 use serde::Deserialize;
 use serde_json::{json, value::RawValue, Value};

@@ -89,3 +89,74 @@ impl Ontology {
             .collect()
     }
 }
+
+/// Trusted local ontology entry, not a remote provider advertisement.
+pub struct Concept<'a> {
+    pub alias: &'a str,
+    pub revision: &'a str,
+    pub vector: Vector<'a>,
+}
+pub struct Suggestion<'a> {
+    pub operation: &'a str,
+    pub score: f64,
+    pub peers: Vec<PeerId>,
+}
+impl Ontology {
+    /// Suggest only. Callers must authenticate, check live offers and authorize separately.
+    pub fn discover<'a>(
+        &'a self,
+        q: &Request<'_>,
+        concepts: &[Concept<'_>],
+        authorized: &[Offer<'_>],
+        minimum: f64,
+        margin: f64,
+    ) -> Option<Suggestion<'a>> {
+        if self.revision.trim().is_empty()
+            || q.intent.trim().is_empty()
+            || !(0.0..=1.0).contains(&minimum)
+            || !(0.0..=1.0).contains(&margin)
+            || concepts.len() > 4096
+        {
+            return None;
+        }
+        let (alias, operation, score) = if let Some(op) = self.aliases.get(q.intent) {
+            (q.intent, op.as_str(), 1.0)
+        } else {
+            let query = q.vector.as_ref()?;
+            let mut scores = BTreeMap::new();
+            for c in concepts {
+                if c.revision != self.revision || c.alias.trim().is_empty() {
+                    return None;
+                }
+                let op = self.aliases.get(c.alias)?.as_str();
+                let score = similarity(query, &c.vector)?;
+                let entry = scores.entry(op).or_insert((c.alias, score));
+                if score > entry.1 {
+                    *entry = (c.alias, score)
+                }
+            }
+            let (&op, &(alias, best)) = scores.iter().max_by(|a, b| a.1 .1.total_cmp(&b.1 .1))?;
+            if best < minimum
+                || scores
+                    .iter()
+                    .any(|(&other, &(_, s))| other != op && (best == s || best - s < margin))
+            {
+                return None;
+            }
+            (alias, op, best)
+        };
+        // Rank only the selected operation. Never substitute another operation on denial.
+        let peers = self.rank(
+            &Request {
+                intent: alias,
+                ..*q
+            },
+            authorized,
+        );
+        (!peers.is_empty()).then_some(Suggestion {
+            operation,
+            score,
+            peers,
+        })
+    }
+}

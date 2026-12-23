@@ -82,3 +82,69 @@ fn offline_multilingual_fixture() {
             .is_empty());
     }
 }
+
+#[test]
+fn semantic_suggestions_abstain_on_ambiguity_or_policy_failure() {
+    let ontology = Ontology {
+        revision: "r1".into(),
+        aliases: [
+            ("review".into(), "code.review".into()),
+            ("translate".into(), "text.translate".into()),
+        ]
+        .into(),
+    };
+    let v = Vector {
+        space: "v1",
+        values: &[1., 0.],
+    };
+    let mut concepts = [
+        Concept {
+            alias: "review",
+            revision: "r1",
+            vector: v,
+        },
+        Concept {
+            alias: "translate",
+            revision: "r1",
+            vector: Vector {
+                space: "v1",
+                values: &[0., 1.],
+            },
+        },
+    ];
+    let q = Request {
+        intent: "inspect my patch",
+        region: "CA",
+        max_micros: 10,
+        max_ms: 5,
+        vector: Some(v),
+    };
+    let mut candidates = [Offer {
+        peer: PeerId::random(),
+        operation: "code.review",
+        ontology: "r1",
+        region: "CA",
+        micros: 10,
+        latency_ms: 4,
+        vector: Some(v),
+    }];
+    let find = |c: &[Concept], o: &[Offer]| ontology.discover(&q, c, o, 0.7, 0.1);
+    assert_eq!(
+        find(&concepts, &candidates).unwrap().peers,
+        [candidates[0].peer]
+    );
+    assert!(find(&concepts, &[]).is_none());
+    candidates[0].micros += 1;
+    assert!(find(&concepts, &candidates).is_none());
+    candidates[0].micros -= 1;
+    concepts[1].vector = v;
+    assert!(find(&concepts, &candidates).is_none());
+    concepts[1].vector.space = "v2";
+    assert!(find(&concepts, &candidates).is_none());
+    concepts[1].vector = Vector {
+        space: "v1",
+        values: &[0., 1.],
+    };
+    concepts[0].revision = "old";
+    assert!(find(&concepts, &candidates).is_none());
+}

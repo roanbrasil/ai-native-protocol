@@ -28,3 +28,9 @@ jobs:
       - name: Exercise direct and relayed capability exchange
         if: matrix.package == 'combined'
         run: bash tools/relay-lab.sh
+      - name: Cross-check five binary implementations
+        if: matrix.package == 'core'
+        run: bash tools/sdk-check.sh
+      - name: Verify concurrent binary streams on both transports
+        if: matrix.package == 'p2p'
+        run: cargo run --manifest-path p2p/Cargo.toml --locked --example multiplex -- 300

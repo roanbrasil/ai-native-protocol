@@ -173,3 +173,9 @@ Implementations MUST bind each session to the negotiated profile and
 binding, reject a mismatched operation or thread, and revalidate every
 record. They MUST renegotiate after reconnect or a capability or policy
 change. The stream identifier alone grants no authorization.
+
+## Optional binary framing
+
+[Binary streams version 1](docs/binary.md) specify a negotiated, bounded
+16-byte envelope over individual libp2p substreams. Hosts must select the
+new stream ID explicitly. Existing JSON binding negotiation remains unchanged.

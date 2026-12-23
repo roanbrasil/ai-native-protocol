@@ -196,3 +196,31 @@ to carry a service proposal. Both sides must choose the same profile.
 Omitting the flag keeps the existing decision stream. The example pins
 the peer and validates the payload before replying. Run
 `bash tools/conformance.sh p2p` to exercise all six profile/transport pairs.
+
+## Native multiplexing and semantic suggestions
+
+[Binary streams](../docs/binary.md) negotiate a compact envelope and
+optional compression independently on three concurrent substreams.
+
+Ontology::discover resolves exact aliases first. For an unknown intent
+it compares a query vector to trusted local concepts, groups aliases
+by operation and requires a minimum cosine score and a margin over the
+second operation. Mixed revisions, invalid vectors or tied best scores
+abstain. It only ranks already authorized offers for the selected operation
+using the existing region, latency, cost and embedding-space checks.
+The result is advisory. Confirm the authenticated peer's live capabilities
+and permissions before dispatch.
+
+Run the optional multilingual example with a local Ollama instance and
+bge-m3 installed. The script sends three fixed strings to loopback only.
+
+```sh
+python3 p2p/examples/embed.py | cargo run --locked --manifest-path p2p/Cargo.toml --example discover
+```
+
+One local batch using bge-m3:latest (790764642607) mapped a Portuguese
+code review query to code.review with cosine 0.7027, ahead of translation
+at 0.4735. The example uses 0.60 minimum and 0.10 margin, two synthetic
+provider entries and one shared embedding batch. This is a functional
+example. Calibrate on labeled requests and pin immutable revisions before
+using persistent indexes. Exact alias ranking remains available offline.
