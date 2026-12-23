@@ -1,0 +1,35 @@
+# AI Native Protocol
+
+Carry an agent decision across tool results, agent messages and event streams without losing the votes behind it. The Rust CLI validates both sides of each conversion.
+
+## Try a split vote
+
+With Rust and Cargo installed, run these commands from the repository root.
+
+```sh
+cargo build --locked
+bin=target/debug/ai-native-protocol
+"$bin" pack mcp@2025-11-25 < examples/split.json |
+  "$bin" bridge mcp@2025-11-25 a2a@1.0 |
+  "$bin" unpack a2a@1.0
+```
+
+The two participants voted for different proposals. The output keeps `status` at `needs_review`, `winner` at `null` and `verified` at `false`. Change the sample status to `consensus` and the validator rejects it.
+
+The CLI works locally. It supports an MCP tool result, an A2A data part, a Kafka record value and a Chaski event payload. The host application handles network sessions and delivery.
+
+Read the [specification](SPEC.md) and the [decision profile](aap.json). The release version is 0.1.0. The wire identifier stays `ai-native/0.1` for compatibility.
+
+## Run the checks
+
+Run `cargo test --locked` for the Rust suite. For the optional MCP SDK check, build the CLI first and run the following commands.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install mcp==1.28.1
+.venv/bin/python check_bridge.py
+```
+
+[Releases](https://github.com/roanbrasil/ai-native-protocol/releases) · [Tags](https://github.com/roanbrasil/ai-native-protocol/tags)
+
+[<img src="assets/logo-192.webp" width="34" alt="daath.ai"> Developed by daath.ai](https://daath.ai)

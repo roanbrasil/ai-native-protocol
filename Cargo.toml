@@ -1,0 +1,11 @@
+[package]
+name = "ai-native-protocol"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Validate and translate agent decision records across application bindings"
+repository = "https://github.com/roanbrasil/ai-native-protocol"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }

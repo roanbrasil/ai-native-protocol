@@ -1,0 +1,13 @@
+{
+  "protocol": "AAP",
+  "version": "0.1",
+  "kind": "debate.decision",
+  "thread": "example-42",
+  "ballots": [
+    {"label":"A","agent":"reviewer","model":"alpha","vote":"B"},
+    {"label":"B","agent":"planner","model":"beta","vote":"A"}
+  ],
+  "status": "needs_review",
+  "winner": null,
+  "verified": false
+}
