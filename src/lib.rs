@@ -1,5 +1,6 @@
 //! Local compatibility checks and reversible application-level mappings.
 mod decision;
+mod discovery;
 use serde::Deserialize;
 use serde_json::{json, value::RawValue, Value};
 

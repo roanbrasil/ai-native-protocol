@@ -22,6 +22,8 @@ The CLI works locally. It supports an MCP tool result, an A2A data part, a Kafka
 
 Read the [specification](SPEC.md) and the [decision profile](aap.json). The release version is 0.1.0. The wire identifier stays `ai-native/0.1` for compatibility.
 
+To let the receiver choose the representation, follow the [capability exchange example](SPEC.md#8-local-capability-discovery).
+
 ## Run the checks
 
 Run `cargo test --locked` for the Rust suite. For the optional MCP SDK check, build the CLI first and run the following commands.

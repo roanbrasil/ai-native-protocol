@@ -132,3 +132,19 @@ The software release is 0.1.0. The parent wire identifier remains `ai-native/0.1
 | Text representation conflicts with MCP structured content | Reject the entire result |
 
 The reference tests exercise a second, minimal child to check that parent requirements apply independently of the AAP tally. The child is a conformance example only. To compare this approach with other proposals, see the [research review](docs/RESEARCH.md).
+
+## 8. Local capability discovery
+
+A receiver can export a capability document with `describe`. The host transfers this document to a sender. It is a snapshot of one operation. The reference CLI does not look up network addresses, fetch remote configuration or authenticate the sender.
+
+The fields parent, profile and operation MUST match the installed profile exactly. The supports array MUST include every inherited and profile-specific requirement. The receiver lists bindings in preference order. The sender picks the first common binding and takes the smaller of the two positive max_bytes limits. Unknown bindings are skipped. Unknown fields, unsupported versions and missing requirements fail the exchange.
+
+```sh
+bin=target/debug/ai-native-protocol
+"$bin" describe > peer.json
+"$bin" negotiate < peer.json
+"$bin" pack-for peer.json < examples/split.json > result.json
+"$bin" unpack mcp@2025-11-25 < result.json
+```
+
+Remove report-only from the supports array and repeat negotiate. Expect missing_capability and a nonzero exit code. The pack-for command repeats negotiation before emitting a result. Both the incoming decision and the reserialized payload must fit the agreed limit. The 64 KiB whole-record limit still applies.
