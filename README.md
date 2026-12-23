@@ -60,3 +60,7 @@ python3 -m venv .venv
 [Releases](https://github.com/roanbrasil/ai-native-protocol/releases) · [Tags](https://github.com/roanbrasil/ai-native-protocol/tags)
 
 [<img src="assets/logo-192.webp" width="34" alt="daath.ai"> Developed by daath.ai](https://daath.ai)
+
+## Offline evidence and reconnects
+
+[Run the evidence tutorial](evidence/README.md) to merge independent AAP decisions, verify a Merkle proof, reproduce a raw IPFS CID and synchronize missing events over QUIC or TCP/Yamux. The optional module is experimental. See [design decisions and research](docs/DISTRIBUTED-EVIDENCE.md) and the [issue roadmap](docs/ROADMAP.md).
